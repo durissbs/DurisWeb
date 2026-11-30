@@ -28,6 +28,7 @@ import {
   Globe,
   Monitor,
   FileText,
+  Terminal,
 } from '@lucide/vue'
 import { projectSiteUrl } from '@/config/links'
 
@@ -62,6 +63,7 @@ const moreNavItems = computed(() => [
   { name: 'Privacy & choices', path: '/privacy', icon: FileText },
   { name: 'Project Site', path: projectSiteUrl, icon: Globe, external: true },
   { name: 'Status', path: '/status', icon: Radio },
+  { name: 'Server Commands', path: '/server-commands', icon: Terminal },
   ...(supportUrl.value
     ? [
         {

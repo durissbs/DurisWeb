@@ -30,6 +30,7 @@ are replaceable values, not a required directory layout.
 | Website cache and scoped MUD Redis access | `backend/.env` | `CACHE_REDIS_*`, `MUD_REDIS_*` |
 | Selected MUD checkout and privileged bridge | `backend/.env` | `MUD_DIR`, `MUD_WS_URL`, `MUD_PROCESS_*` |
 | Website backup storage | `backend/.env` | `BACKUP_DIR` |
+| Public server command log (optional) | `backend/.env` | `SERVER_COMMAND_LOG_DIR` |
 | Discord battle delivery | `backend/.env` | `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID` |
 | Browser API, application WebSocket and static origins | `frontend/.env` | `VITE_API_URL`, `VITE_WS_URL`, `VITE_STATIC_URL`, `VITE_BASE_URL` |
 | Application paths, environment location and rendered artifacts | Deployment input | `BACKEND_ROOT`, `FRONTEND_DIST`, `BACKEND_ENV_FILE`, `RENDER_OUTPUT_DIR`, `DEPLOYMENT_ENV_FILE` |
@@ -65,6 +66,11 @@ The backend always requires:
   `TERMINAL_SANDBOX_BIN`, `DB_PASSWD`, and `DURISWEB_SECRET`.
 - Backup/cache: `BACKUP_DIR`, `CACHE_REDIS_HOST`, `CACHE_REDIS_PORT`,
   `CACHE_REDIS_DB`, `CACHE_REDIS_AUTH_MODE`, and `CACHE_REDIS_TLS`.
+
+`SERVER_COMMAND_LOG_DIR` is optional: the absolute path of the day files that
+DurisMUD's publisher writes (`/var/lib/duris-audit/public` as installed by its
+`deploy/audit/setup-command-audit.sh`). When unset, `/api/public/server-commands`
+answers 503 and the page says the log is unavailable.
 
 `MUD_DATABASE_MODE=shared` deliberately reuses the web database. With
 `MUD_DATABASE_MODE=separate`, all five `MUD_DB_HOST`, `MUD_DB_PORT`,

@@ -33,6 +33,7 @@ import pushRoutes from './routes/push.js';
 import { changelogRouter } from './features/changelog/routes.js';
 import { namedSetsRouter } from './features/namedSets/routes.js';
 import publicStatisticsRoutes from './routes/publicStatistics.js';
+import serverCommandRoutes from './routes/serverCommands.js';
 import hookRoutes from './routes/hooks.js';
 import kofiRoutes from './routes/kofi.js';
 import { AppError, apiNotFound, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -184,6 +185,7 @@ export function createApp({
   app.use('/api/changelog', changelogRouter);
   app.use('/api/named-sets', namedSetsRouter);
   app.use('/api/public/statistics', publicStatisticsRoutes);
+  app.use('/api/public/server-commands', serverCommandRoutes);
   app.use('/api/hooks', hookRoutes);
   app.use('/api', apiNotFound);
 

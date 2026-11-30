@@ -527,6 +527,14 @@ const router = createRouter({
       meta: { public: true },
     },
 
+    // Public log of the commands run on the server (no auth required)
+    {
+      path: '/server-commands',
+      name: 'server-commands',
+      component: () => import('../views/ServerCommandsView.vue'),
+      meta: { public: true },
+    },
+
     // 403 Forbidden Page
     {
       path: '/forbidden',
