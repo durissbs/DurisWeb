@@ -221,10 +221,7 @@ printf '%s\\n' "$*"
     expect(application).toContain('NoNewPrivileges=true\n');
     expect(application).toContain('RestrictNamespaces=mnt user ipc uts cgroup\n');
     for (const name of ['durisweb-redis', 'playduris-cloudflared']) {
-      const unit = fs.readFileSync(
-        path.join(outputPath, `systemd/${name}.service`),
-        'utf8',
-      );
+      const unit = fs.readFileSync(path.join(outputPath, `systemd/${name}.service`), 'utf8');
       expect(unit).toContain('ProtectSystem=full\n');
       for (const property of ['PrivateTmp', 'ProtectKernelTunables', 'ProtectControlGroups']) {
         expect(unit).toContain(`${property}=true\n`);
@@ -325,10 +322,7 @@ printf '%s\\n' "$*"
 
     expect(result.status).toBe(0);
     for (const name of ['durisweb-production', 'durisweb-redis', 'playduris-cloudflared']) {
-      const unit = fs.readFileSync(
-        path.join(outputPath, `systemd/${name}.service`),
-        'utf8',
-      );
+      const unit = fs.readFileSync(path.join(outputPath, `systemd/${name}.service`), 'utf8');
       expect(unit).toContain('User=nobody\n');
       expect(unit).toContain('WantedBy=multi-user.target\n');
       expect(unit).toContain('RemoveIPC=false\n');
@@ -367,10 +361,7 @@ printf '%s\\n' "$*"
 
     expect(result.status).toBe(0);
     for (const name of ['durisweb-production', 'durisweb-redis', 'playduris-cloudflared']) {
-      const unit = fs.readFileSync(
-        path.join(outputPath, `systemd/${name}.service`),
-        'utf8',
-      );
+      const unit = fs.readFileSync(path.join(outputPath, `systemd/${name}.service`), 'utf8');
       expect(unit).toContain('Restart=always\n');
       expect(unit).toContain('StartLimitIntervalSec=0\n');
       expect(unit).not.toContain('StartLimitBurst=');
