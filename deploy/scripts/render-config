@@ -151,7 +151,7 @@ render_public_health=''
 render_ingress_service=''
 render_ingress_service_scope=''
 if [ "${DEPLOY_CLOUDFLARED_ENABLED}" = 'true' ]; then
-  render_ingress_service='durisweb-cloudflared.service'
+  render_ingress_service='playduris-cloudflared.service'
   render_ingress_service_scope=${DEPLOY_SERVICE_SCOPE}
 elif [ "${DEPLOY_NGINX_ENABLED}" = 'true' ]; then
   render_ingress_service=${NGINX_SERVICE}
@@ -261,8 +261,8 @@ render_template "${render_deploy_root}/templates/redis/redis.conf" \
   "${RENDER_OUTPUT_DIR}/redis/redis.conf"
 
 if [ "${DEPLOY_CLOUDFLARED_ENABLED}" = 'true' ]; then
-  render_template "${render_deploy_root}/templates/systemd/durisweb-cloudflared.service" \
-    "${RENDER_OUTPUT_DIR}/systemd/durisweb-cloudflared.service"
+  render_template "${render_deploy_root}/templates/systemd/playduris-cloudflared.service" \
+    "${RENDER_OUTPUT_DIR}/systemd/playduris-cloudflared.service"
 fi
 
 if [ "${DEPLOY_NGINX_ENABLED}" = 'true' ]; then

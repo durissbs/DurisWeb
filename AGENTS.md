@@ -23,8 +23,8 @@ Website for DurisMUD - usually hosted on same server as DurisMUD
 ## Production location
 
 - Production is on the Vultr host under the `durissbs` account. The website checkout is `/home/durissbs/durisweb` and the paired MUD checkout is `/home/durissbs/duris`.
-- Verify website acceptance at `https://playduris.com` and `https://www.playduris.com`. The MUD health endpoint is `https://ws.playduris.com/health`. The legacy `duris.sbs` hostnames also respond and should be preserved.
-- Preserve the installed user units for the application, private cache and Cloudflare ingress. The website uses `durisweb-production.service`, `durisweb-redis.service`, `durisweb-cloudflared.service` and `playduris-cloudflared.service`. The MUD uses `duris-mud-production.service`, `duris-mariadb.service` and `duris-redis.service`.
+- Verify website acceptance at `https://playduris.com` and `https://www.playduris.com`. The MUD health endpoint is `https://ws.playduris.com/health`.
+- Preserve the installed user units for the application, private cache and Cloudflare ingress. The website uses `durisweb-production.service`, `durisweb-redis.service`, and `playduris-cloudflared.service`. The MUD uses `duris-mud-production.service`, `duris-mariadb.service` and `duris-redis.service`.
 - Confirm effective bindings and release paths through the installed units and protected deployment settings. Keep host-specific recovery details in the private operator reference.
 
 ## Working Rules

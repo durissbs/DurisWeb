@@ -1,5 +1,5 @@
 [Unit]
-Description=Cloudflare Tunnel for DurisWeb production website
+Description=Cloudflare Tunnel for PlayDuris
 Wants=network-online.target
 # Ordered after, but not bound to, the application: systemd stops a bound unit
 # when the application restarts after a failure and never starts it again.
@@ -22,7 +22,7 @@ TimeoutStartSec=90s
 TimeoutStopSec=45s
 UMask=0077
 LimitNOFILE=65535
-RuntimeDirectory=durisweb-cloudflared
+RuntimeDirectory=playduris-cloudflared
 RuntimeDirectoryMode=0700
 NoNewPrivileges=true
 PrivateTmp=true
@@ -41,7 +41,7 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 SystemCallArchitectures=native
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=durisweb-cloudflared
+SyslogIdentifier=playduris-cloudflared
 
 [Install]
 WantedBy=@SERVICE_INSTALL_TARGET@

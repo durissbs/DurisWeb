@@ -245,8 +245,7 @@ if [ -n "${watchdog_public_health}" ] && [ "${watchdog_application_answers}" = t
     watchdog_recovered public-health "${watchdog_public_health} answers again."
   else
     watchdog_healthy=false
-    watchdog_restart_after_failures public-health "${watchdog_ingress}" "${watchdog_ingress_scope}" \
-      "${watchdog_public_health} did not answer while the application answers locally"
+    watchdog_log 3 "${watchdog_public_health} did not answer while the application answers locally."
   fi
 fi
 
