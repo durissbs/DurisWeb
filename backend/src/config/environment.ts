@@ -79,6 +79,8 @@ export interface BackendConfiguration {
   };
   publicPopulationDelayHours: 3 | 6;
   backupDirectory: string;
+  /** Day files of the public server command log; unset hides the log. */
+  serverCommandLogDirectory?: string;
   siteUrl: string;
   jwtSecret: string;
   logLevel: 'error' | 'warn' | 'info' | 'http' | 'verbose' | 'debug' | 'silly';
@@ -258,6 +260,19 @@ function requiredAbsolutePath(source: EnvironmentSource, name: string, issues: s
     issues.push(`${name} must be an absolute path`);
   }
   return value ? path.resolve(value) : '';
+}
+
+/** Reads an optional absolute path; unset leaves the feature that needs it off. */
+function optionalAbsolutePath(
+  source: EnvironmentSource,
+  name: string,
+  issues: string[],
+): string | undefined {
+  const value = optionalString(source, name, issues);
+  if (value && !path.isAbsolute(value)) {
+    issues.push(`${name} must be an absolute path`);
+  }
+  return value ? path.resolve(value) : undefined;
 }
 
 /** Validates a PATH-like value without silently adding process defaults. */
@@ -607,6 +622,7 @@ export function parseBackendEnvironment(source: EnvironmentSource): BackendConfi
     },
     publicPopulationDelayHours: populationDelay === '3' ? 3 : 6,
     backupDirectory: requiredAbsolutePath(source, 'BACKUP_DIR', issues),
+    serverCommandLogDirectory: optionalAbsolutePath(source, 'SERVER_COMMAND_LOG_DIR', issues),
     siteUrl: requiredUrl(source, 'SITE_URL', ['http:', 'https:'], issues).replace(/\/$/, ''),
     jwtSecret: requiredString(source, 'JWT_SECRET', issues, 32),
     logLevel: requiredEnum(

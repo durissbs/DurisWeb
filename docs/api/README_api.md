@@ -97,6 +97,7 @@ the default page size is 50, with limit 1–100 and pages capped at 10,000.
 | `/api/push` | `routes/push.ts` | VAPID key and authenticated subscriptions |
 | `/api/changelog` | `features/changelog/routes.ts` | Changelog reads and permissioned management |
 | `/api/public/statistics` | `routes/publicStatistics.ts` | Public faction activity, date, and overlap statistics |
+| `/api/public/server-commands` | `routes/serverCommands.ts` | Public log of the commands run on the server |
 | `/api/named-sets` | `features/namedSets/routes.ts` | Public named-set spell report (the in-game `namedreport`) |
 | `/api/hooks` | `routes/hooks.ts` | Permissioned hook state, website toggle, and reconciliation |
 
@@ -686,6 +687,35 @@ A successful read is shared in the process for five minutes and served with
 returns 503 `{ error }` with `no-store`; that result is retained for 15 seconds
 so a cache miss does not cause repeated Redis and season lookups. Concurrent
 misses share one read. The page is `/named-sets`.
+
+### Public server command log
+
+The `/server-commands` page publishes every command run on the production
+server's shell, so players can see what staff and agents do there. DurisMUD
+records and writes it (`scripts/command_audit.py`, described in DurisMUD
+`docs/operations/SERVER_COMMAND_AUDIT.md`); the website only reads the day
+files in `SERVER_COMMAND_LOG_DIR` and has no database table or write path.
+
+`GET /api/public/server-commands` returns `{ days }`, the UTC dates that have a
+file, newest first. `GET /api/public/server-commands/YYYY-MM-DD` returns
+`{ date, entries, total, chain }`: the day's entries newest first (at most
+5000; `total` counts all of them), each with `seq`, `time`, `kind` (`login`,
+`command` or `notice`), `account`, `key`, `user`, `cwd`, `command`, `session`,
+`prev` and `hash`. Secrets are already replaced with `[secret:<tag>]` before
+the file is written.
+
+`chain` reports the hash check: `intact` is true when every entry's `hash`
+is the SHA-256 of its canonical JSON (sorted keys, no spaces, `hash` left out)
+and its `prev` is the hash of the entry before, including the last entry of the
+previous day's file. Otherwise `brokenAtLine` names the first failing line; a
+line that is not a well-formed entry also breaks the chain and is not returned.
+`startsChain` is true for the oldest remaining day, whose first `prev` points to
+an entry already deleted by the 31-day retention.
+
+An invalid calendar date returns 400 and a day without a file 404. When
+`SERVER_COMMAND_LOG_DIR` is unset both routes return 503. Responses are not
+cached (`Cache-Control: no-store`), and the page refreshes today's entries
+every 30 seconds. Both routes allow 60 requests per minute per client.
 
 ### Public faction overlap
 

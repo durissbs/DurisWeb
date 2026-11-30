@@ -118,6 +118,7 @@ dependency-security guarantee.
 | 3 | Flatfiles and connection log | MUD -> web | Trusted filesystem under `MUD_DIR` | Canonical containment, bounded strict parsing, per-hook health; still unauthenticated by construction |
 | 4 | Process control | Web -> MUD host | Admin permissions and constrained command construction | Existing permission/rate-limit contracts retained |
 | 5 | Interactive terminal | Web -> host | Admin permission plus live per-session authorization | Always-on recovery path; bubblewrap deliberately shares network and PID namespace |
+| 6 | Server command log files | MUD host -> web | Trusted filesystem at `SERVER_COMMAND_LOG_DIR`, read-only | Size-bounded strict line parsing and SHA-256 chain check; shown publicly at `/server-commands`; unset path answers 503 |
 
 ### Hook-Control Guarantees
 
@@ -216,6 +217,7 @@ an engineering input; the proposed periods and public wording are unapproved.
 | Forum content, reactions, votes, mentions | `frontend`/`backend`; `forum_*` | Community features | Poll vote history retains attributable records |
 | Donor name, email, amount, message | `backend`; `donations` | Donation fulfillment and account linkage | Financial/identity data; no documented retention |
 | Bans, moderation, and admin actions | `backend`; moderation/audit tables | Safety and accountability | No documented retention |
+| Server shell commands, account and SSH key names, working directories | DurisMUD host files read by `backend`; public `/server-commands` | Public accountability for access to the game server | Published by design; deleted after 31 days by the DurisMUD publisher; secrets replaced with keyed-hash tags; no IP addresses |
 | Hook-control journal | `backend`; reserved `web_settings` receipts and identified audit rows | Recoverable staff accountability; actor/hook/old/new/UTC UUID only, no IP | Pending/invalid events retained; delivered policy/subject holds remain P6; source deployment unverified |
 | Suspicion score and evidence | `backend`; `suspicious_accounts.evidence` | Multi-account detection | Automated profiling; no appeal/erasure path found |
 | Push subscription endpoints | `frontend`/`backend`; push service storage | Browser notifications | Revocation exists at browser level; policy not documented |
