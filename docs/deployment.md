@@ -623,7 +623,7 @@ not remove or rotate it out from underneath systemd. Use this order:
    ```bash
    systemctl --user link --force /absolute/render/output/systemd/durisweb-redis.service
    systemctl --user link --force /absolute/render/output/systemd/durisweb-production.service
-   systemctl --user link --force /absolute/render/output/systemd/durisweb-cloudflared.service
+   systemctl --user link --force /absolute/render/output/systemd/playduris-cloudflared.service
    systemctl --user link --force /absolute/render/output/systemd/durisweb-watchdog.service
    systemctl --user link --force /absolute/render/output/systemd/durisweb-watchdog.timer
    systemctl --user daemon-reload
@@ -668,7 +668,9 @@ install -o root -g root -m 0755 deploy/scripts/durisweb-watchdog /usr/local/sbin
 
 Every long-running unit restarts after any exit except configuration refusal
 (status 78), with no start rate limit, so repeated dependency failures cannot
-park it permanently. This matters most for the tunnel: cloudflared can exit 0
+park it permanently. Public HTTPS probe failures are reported for investigation.
+Automatic connector restarts require a sustained failure of the local readiness
+probe. This matters most for the tunnel: cloudflared can exit 0
 after losing every edge connection, which `Restart=on-failure` treats as a
 deliberate stop. The tunnel is ordered after the application but not bound to
 it, because systemd stops a bound unit when the application restarts after a

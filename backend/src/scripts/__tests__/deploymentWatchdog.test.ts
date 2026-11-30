@@ -79,9 +79,9 @@ printf '{"status":"%s","service":"durisweb-backend","checks":{"database":"%s","c
       WATCHDOG_SERVICE_SCOPE: 'user',
       WATCHDOG_APPLICATION_SERVICE: 'durisweb-production.service',
       WATCHDOG_CACHE_SERVICE: 'durisweb-redis.service',
-      WATCHDOG_INGRESS_SERVICE: 'durisweb-cloudflared.service',
+      WATCHDOG_INGRESS_SERVICE: 'playduris-cloudflared.service',
       WATCHDOG_INGRESS_SCOPE: 'user',
-      WATCHDOG_INGRESS_READY_URL: 'http://127.0.0.1:20243/ready',
+      WATCHDOG_INGRESS_READY_URL: 'http://127.0.0.1:20244/ready',
       WATCHDOG_PROXY_SERVICE: '',
       WATCHDOG_LOCAL_HEALTH_URL: 'http://127.0.0.1:3001/health',
       WATCHDOG_PUBLIC_HEALTH_URL: 'https://portable.invalid/health',
@@ -126,22 +126,22 @@ describe('deployment availability watchdog', () => {
     expect(result.stdout).toBe('');
     const calls = readCalls(fixture);
     expect(calls).toContain('curl http://127.0.0.1:3001/health');
-    expect(calls).toContain('curl http://127.0.0.1:20243/ready');
+    expect(calls).toContain('curl http://127.0.0.1:20244/ready');
     expect(calls).toContain('curl https://portable.invalid/health');
     expect(calls).not.toMatch(/ (start|restart) /);
   });
 
   it('starts a tunnel that exited cleanly and was left inactive', () => {
     const fixture = createWatchdogFixture();
-    setUnitState(fixture, 'durisweb-cloudflared.service', 'inactive');
+    setUnitState(fixture, 'playduris-cloudflared.service', 'inactive');
 
     const result = runWatchdog(fixture);
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain('durisweb-cloudflared.service is inactive; starting it.');
+    expect(result.stdout).toContain('playduris-cloudflared.service is inactive; starting it.');
     const calls = readCalls(fixture);
-    expect(calls).toContain('systemctl --user reset-failed durisweb-cloudflared.service');
-    expect(calls).toContain('systemctl --user start --no-block durisweb-cloudflared.service');
+    expect(calls).toContain('systemctl --user reset-failed playduris-cloudflared.service');
+    expect(calls).toContain('systemctl --user start --no-block playduris-cloudflared.service');
     expect(calls).not.toContain('/ready');
     expect(calls).not.toContain('https://portable.invalid/health');
   });
@@ -176,9 +176,9 @@ describe('deployment availability watchdog', () => {
     const third = runWatchdog(fixture);
 
     expect(third.status).toBe(1);
-    expect(third.stdout).toContain('restarting durisweb-cloudflared.service');
+    expect(third.stdout).toContain('restarting playduris-cloudflared.service');
     const calls = readCalls(fixture);
-    expect(calls).toContain('systemctl --user restart --no-block durisweb-cloudflared.service');
+    expect(calls).toContain('systemctl --user restart --no-block playduris-cloudflared.service');
     expect(calls).not.toContain('https://portable.invalid/health');
   });
 
@@ -195,7 +195,7 @@ describe('deployment availability watchdog', () => {
     expect(readCalls(fixture).match(/ restart --no-block /g)).toHaveLength(1);
   });
 
-  it('restarts the tunnel when the public route fails while the application answers locally', () => {
+  it('reports persistent public probe failures without restarting a healthy connector', () => {
     const fixture = createWatchdogFixture();
     setProbe(fixture, 'public', 'down');
 
@@ -203,10 +203,9 @@ describe('deployment availability watchdog', () => {
     runWatchdog(fixture);
     const result = runWatchdog(fixture);
 
+    expect(result.status).toBe(1);
     expect(result.stdout).toContain('did not answer while the application answers locally');
-    const calls = readCalls(fixture);
-    expect(calls).toContain('systemctl --user restart --no-block durisweb-cloudflared.service');
-    expect(calls).not.toContain('restart --no-block durisweb-production.service');
+    expect(readCalls(fixture)).not.toContain(' restart ');
   });
 
   it('restarts an unresponsive application without blaming the tunnel', () => {
@@ -220,7 +219,7 @@ describe('deployment availability watchdog', () => {
     expect(result.status).toBe(1);
     const calls = readCalls(fixture);
     expect(calls).toContain('systemctl --user restart --no-block durisweb-production.service');
-    expect(calls).not.toContain('restart --no-block durisweb-cloudflared.service');
+    expect(calls).not.toContain('restart --no-block playduris-cloudflared.service');
     expect(calls).not.toContain('https://portable.invalid/health');
   });
 
@@ -269,7 +268,7 @@ describe('deployment availability watchdog', () => {
     ['WATCHDOG_INGRESS_SCOPE', ''],
     ['WATCHDOG_LOCAL_HEALTH_URL', 'http://192.0.2.10:3001/health'],
     ['WATCHDOG_PUBLIC_HEALTH_URL', 'https://token@portable.invalid/health'],
-    ['WATCHDOG_INGRESS_READY_URL', 'http://192.0.2.10:20243/ready'],
+    ['WATCHDOG_INGRESS_READY_URL', 'http://192.0.2.10:20244/ready'],
   ])('refuses unsafe %s before touching systemd', (name, value) => {
     const fixture = createWatchdogFixture({ [name]: value });
 

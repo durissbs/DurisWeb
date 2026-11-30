@@ -130,7 +130,7 @@ printf '%s\\n' "$*"
             PATH: `${binaries}:/usr/bin:/bin`,
             DEPLOYMENT_ENV_FILE: input,
             CLOUDFLARED_BIN: cloudflared,
-            CLOUDFLARED_METRICS_ADDRESS: '127.0.0.1:20243',
+            CLOUDFLARED_METRICS_ADDRESS: '127.0.0.1:20244',
             SERVICE_HOME: temporaryRoot,
             SERVICE_PATH: '/usr/bin:/bin',
             CLOUDFLARE_API_TOKEN: 'stub-api-key',
@@ -168,7 +168,7 @@ printf '%s\\n' "$*"
           PATH: '/usr/bin:/bin',
           DEPLOYMENT_ENV_FILE: '/unused',
           CLOUDFLARED_BIN: '/unused',
-          CLOUDFLARED_METRICS_ADDRESS: '127.0.0.1:20243',
+          CLOUDFLARED_METRICS_ADDRESS: '127.0.0.1:20244',
           SERVICE_HOME: '/unused',
           SERVICE_PATH: '/usr/bin:/bin',
           RUNTIME_DIRECTORY: '/unused',
@@ -198,7 +198,7 @@ printf '%s\\n' "$*"
     const generatedFiles = [
       'systemd/durisweb-production.service',
       'systemd/durisweb-redis.service',
-      'systemd/durisweb-cloudflared.service',
+      'systemd/playduris-cloudflared.service',
       'systemd/durisweb-watchdog.service',
       'systemd/durisweb-watchdog.timer',
       'deployment-selection.env',
@@ -231,7 +231,7 @@ printf '%s\\n' "$*"
       }
     }
     const selection = fs.readFileSync(path.join(outputPath, 'deployment-selection.env'), 'utf8');
-    expect(selection).toContain('INGRESS_SERVICE=durisweb-cloudflared.service\n');
+    expect(selection).toContain('INGRESS_SERVICE=playduris-cloudflared.service\n');
     expect(selection).toContain('INGRESS_SERVICE_SCOPE=user\n');
 
     const rerender = spawnSync(
@@ -258,7 +258,7 @@ printf '%s\\n' "$*"
     expect(result.status).toBe(0);
     expect(fs.existsSync(path.join(outputPath, 'systemd/durisweb-production.service'))).toBe(true);
     expect(fs.existsSync(path.join(outputPath, 'systemd/durisweb-redis.service'))).toBe(true);
-    expect(fs.existsSync(path.join(outputPath, 'systemd/durisweb-cloudflared.service'))).toBe(
+    expect(fs.existsSync(path.join(outputPath, 'systemd/playduris-cloudflared.service'))).toBe(
       false,
     );
     expect(fs.readFileSync(path.join(outputPath, 'deployment-selection.env'), 'utf8')).toContain(
@@ -376,7 +376,7 @@ printf '%s\\n' "$*"
       expect(unit).not.toContain('StartLimitBurst=');
     }
     const tunnel = fs.readFileSync(
-      path.join(outputPath, 'systemd/durisweb-cloudflared.service'),
+      path.join(outputPath, 'systemd/playduris-cloudflared.service'),
       'utf8',
     );
     expect(tunnel).not.toMatch(/^(BindsTo|PartOf)=/m);
@@ -409,10 +409,10 @@ printf '%s\\n' "$*"
       'Environment=WATCHDOG_APPLICATION_SERVICE=durisweb-production.service\n',
     );
     expect(watchdog).toContain(
-      'Environment=WATCHDOG_INGRESS_SERVICE=durisweb-cloudflared.service\n',
+      'Environment=WATCHDOG_INGRESS_SERVICE=playduris-cloudflared.service\n',
     );
     expect(watchdog).toContain(
-      'Environment=WATCHDOG_INGRESS_READY_URL=http://127.0.0.1:20243/ready\n',
+      'Environment=WATCHDOG_INGRESS_READY_URL=http://127.0.0.1:20244/ready\n',
     );
     expect(watchdog).toContain('Environment=WATCHDOG_PROXY_SERVICE=nginx.service\n');
     expect(watchdog).toContain(
@@ -436,8 +436,8 @@ printf '%s\\n' "$*"
       fs
         .readFileSync(inputPath, 'utf8')
         .replace(
-          'CLOUDFLARED_METRICS_ADDRESS=127.0.0.1:20243',
-          'CLOUDFLARED_METRICS_ADDRESS=0.0.0.0:20243',
+          'CLOUDFLARED_METRICS_ADDRESS=127.0.0.1:20244',
+          'CLOUDFLARED_METRICS_ADDRESS=0.0.0.0:20244',
         ),
       { mode: 0o600 },
     );

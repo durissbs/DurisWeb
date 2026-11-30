@@ -29,8 +29,7 @@ the environment and installed unit against the protected `.env`, `backend/.env`,
 environment files.
 
 Verify `playduris.com` and `www.playduris.com`. Keep the installed Cloudflare
-ingress units `durisweb-cloudflared.service` and `playduris-cloudflared.service`
-running and preserve service to the legacy hostnames.
+ingress unit `playduris-cloudflared.service` running.
 Inspect the loaded `durisweb-production.service`, its artifact paths and preflight
 drop-in, and the configured render-output directory. Record the currently deployed
 SHA, artifact hashes, service PID/restart counters, and a log timestamp.

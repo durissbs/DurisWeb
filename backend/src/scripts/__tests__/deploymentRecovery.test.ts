@@ -161,7 +161,7 @@ describe('complete deployment recovery', () => {
     expect(result.status).toBe(0);
     const calls = readRecoveryLog(fixture);
     expect(calls).toContain(
-      'systemctl --system start durisweb-redis.service durisweb-production.service durisweb-cloudflared.service',
+      'systemctl --system start durisweb-redis.service durisweb-production.service playduris-cloudflared.service',
     );
     expect(calls).not.toContain('systemctl --user');
     expect(calls).toContain('systemctl --system show durisweb-production.service');
@@ -212,7 +212,7 @@ describe('complete deployment recovery', () => {
     expect(result.stdout).toMatch(/3 units, 2 health probes/);
     const calls = readRecoveryLog(fixture);
     expect(calls).toContain(
-      'systemctl --user start durisweb-redis.service durisweb-production.service durisweb-cloudflared.service',
+      'systemctl --user start durisweb-redis.service durisweb-production.service playduris-cloudflared.service',
     );
     expect(calls).toContain('curl http://127.0.0.1:3001/health');
     expect(calls).toContain('curl https://portable.invalid/health');
@@ -225,7 +225,7 @@ describe('complete deployment recovery', () => {
     const fixture = createRecoveryFixture('cloudflared');
 
     const tunnel = fs.readFileSync(
-      path.join(fixture.output, 'systemd/durisweb-cloudflared.service'),
+      path.join(fixture.output, 'systemd/playduris-cloudflared.service'),
       'utf8',
     );
     expect(tunnel).not.toMatch(/^(BindsTo|PartOf)=/m);
@@ -243,7 +243,7 @@ describe('complete deployment recovery', () => {
     expect(result.stdout).not.toMatch(/accepted/i);
     const calls = readRecoveryLog(fixture);
     expect(calls).toContain(
-      'systemctl --user start durisweb-redis.service durisweb-production.service durisweb-cloudflared.service',
+      'systemctl --user start durisweb-redis.service durisweb-production.service playduris-cloudflared.service',
     );
     expect(calls).toContain('partially-started durisweb-redis.service');
     expect(calls).not.toContain('curl ');
@@ -255,11 +255,11 @@ describe('complete deployment recovery', () => {
     const result = runRecovery(fixture, ['--accept-only'], {
       activeState: 'inactive',
       serviceResult: 'failed',
-      statusUnit: 'durisweb-cloudflared.service',
+      statusUnit: 'playduris-cloudflared.service',
     });
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/durisweb-cloudflared\.service failed acceptance/);
+    expect(result.stderr).toMatch(/playduris-cloudflared\.service failed acceptance/);
     expect(readRecoveryLog(fixture)).not.toContain('systemctl --user start');
   });
 

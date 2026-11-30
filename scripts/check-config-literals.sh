@@ -63,7 +63,7 @@ report_matches 'Known deployment-specific paths, domains, or branding remain act
 for obsolete_file in \
   backend/durisweb-backend.service \
   frontend/durisweb-frontend.service \
-  deploy/systemd/durisweb-cloudflared.service \
+  deploy/systemd/playduris-cloudflared.service \
   deploy/systemd/durisweb-production.service \
   deploy/systemd/durisweb-redis.service \
   deploy/redis/redis.conf.example \
