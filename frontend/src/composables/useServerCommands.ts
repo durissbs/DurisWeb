@@ -1,13 +1,8 @@
-import { useQuery } from '@tanstack/vue-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import { computed, type MaybeRef, unref } from 'vue'
-import { serverCommandsApi } from '@/features/serverCommands/api'
+import { serverCommandsApi, type ServerCommandFilters } from '@/features/serverCommands/api'
 
 const REFRESH_MS = 30_000
-
-/** Today's UTC date, which is the day file still being written. */
-export function todayUtc(): string {
-  return new Date().toISOString().slice(0, 10)
-}
 
 export function useServerCommandDays() {
   return useQuery({
@@ -17,12 +12,21 @@ export function useServerCommandDays() {
   })
 }
 
-export function useServerCommandDay(date: MaybeRef<string>) {
-  return useQuery({
-    queryKey: computed(() => ['server-command-day', unref(date)]),
-    queryFn: () => serverCommandsApi.getDay(unref(date)),
+/**
+ * A day's matching entries, newest first, a page at a time. `live` is true
+ * for the newest day, the only file still growing, which refreshes itself.
+ */
+export function useServerCommandPages(
+  date: MaybeRef<string>,
+  filters: MaybeRef<ServerCommandFilters>,
+  live: MaybeRef<boolean>,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => ['server-command-day', unref(date), { ...unref(filters) }]),
+    queryFn: ({ pageParam }) => serverCommandsApi.getPage(unref(date), unref(filters), pageParam),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
     enabled: computed(() => !!unref(date)),
-    // Past days are complete; only today's file grows.
-    refetchInterval: computed(() => (unref(date) === todayUtc() ? REFRESH_MS : false)),
+    refetchInterval: computed(() => (unref(live) ? REFRESH_MS : false)),
   })
 }

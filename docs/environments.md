@@ -68,8 +68,8 @@ The backend always requires:
   `CACHE_REDIS_DB`, `CACHE_REDIS_AUTH_MODE`, and `CACHE_REDIS_TLS`.
 
 `SERVER_COMMAND_LOG_DIR` is optional: the absolute path of the day files that
-DurisMUD's `scripts/command_audit.py` writes (`~/.local/share/duris-audit/log`
-for the account running both). When unset, `/api/public/server-commands`
+DurisMUD's publisher writes (`/var/lib/duris-audit/public` as installed by its
+`deploy/audit/setup-command-audit.sh`). When unset, `/api/public/server-commands`
 answers 503 and the page says the log is unavailable.
 
 `MUD_DATABASE_MODE=shared` deliberately reuses the web database. With

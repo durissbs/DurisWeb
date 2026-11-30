@@ -3,11 +3,16 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 const listServerCommandDays = jest.fn<(directory: string) => Promise<string[]>>();
-const readServerCommandDay = jest.fn<(directory: string, date: string) => Promise<unknown>>();
+const readServerCommandHead = jest.fn<(directory: string) => Promise<unknown>>();
+const readServerCommandDay =
+  jest.fn<(directory: string, date: string, query: unknown) => Promise<unknown>>();
 let directory: string | undefined;
 jest.unstable_mockModule('../../services/serverCommandLog.js', () => ({
   listServerCommandDays,
+  readServerCommandHead,
   readServerCommandDay,
+  MAX_PAGE_ENTRIES: 500,
+  isServerCommandKind: (value: unknown) => ['login', 'command', 'notice'].includes(String(value)),
 }));
 jest.unstable_mockModule('../../config/environment.js', () => ({
   getBackendConfiguration: () => ({ serverCommandLogDirectory: directory }),
@@ -28,22 +33,62 @@ beforeEach(async () => {
 });
 
 describe('public server command routes', () => {
-  it('lists days from the configured directory without caching', async () => {
+  it('lists days and the chain head without caching', async () => {
     listServerCommandDays.mockResolvedValue(['2026-11-30']);
+    readServerCommandHead.mockResolvedValue({ seq: 9, hash: 'a'.repeat(64), time: 't' });
     const response = await request(app).get('/api/public/server-commands');
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ days: ['2026-11-30'] });
+    expect(response.body).toEqual({
+      days: ['2026-11-30'],
+      head: { seq: 9, hash: 'a'.repeat(64), time: 't' },
+    });
     expect(response.headers['cache-control']).toBe('no-store');
     expect(listServerCommandDays).toHaveBeenCalledWith('/var/audit-log');
   });
 
-  it('returns one day', async () => {
-    const day = { date: '2026-11-30', entries: [], total: 0, chain: { intact: true } };
-    readServerCommandDay.mockResolvedValue(day);
+  it('returns one page with the default limit', async () => {
+    const page = { date: '2026-11-30', entries: [], total: 0 };
+    readServerCommandDay.mockResolvedValue(page);
     const response = await request(app).get('/api/public/server-commands/2026-11-30');
     expect(response.status).toBe(200);
-    expect(response.body).toEqual(day);
-    expect(readServerCommandDay).toHaveBeenCalledWith('/var/audit-log', '2026-11-30');
+    expect(response.body).toEqual(page);
+    expect(readServerCommandDay).toHaveBeenCalledWith('/var/audit-log', '2026-11-30', {
+      before: undefined,
+      limit: 200,
+      text: undefined,
+      account: undefined,
+      key: undefined,
+      kind: undefined,
+    });
+  });
+
+  it('passes paging and filters through', async () => {
+    readServerCommandDay.mockResolvedValue({});
+    await request(app).get(
+      '/api/public/server-commands/2026-11-30?before=120&limit=50&q=git%20pull&account=adamr&key=aibot&kind=command',
+    );
+    expect(readServerCommandDay).toHaveBeenCalledWith('/var/audit-log', '2026-11-30', {
+      before: 120,
+      limit: 50,
+      text: 'git pull',
+      account: 'adamr',
+      key: 'aibot',
+      kind: 'command',
+    });
+  });
+
+  it.each([
+    'limit=0',
+    'limit=501',
+    'before=-1',
+    'before=1.5',
+    'kind=everything',
+    `q=${'x'.repeat(201)}`,
+    'account=a&account=b',
+  ])('rejects %s', async (query) => {
+    const response = await request(app).get(`/api/public/server-commands/2026-11-30?${query}`);
+    expect(response.status).toBe(400);
+    expect(readServerCommandDay).not.toHaveBeenCalled();
   });
 
   it.each(['2026-02-31', '2026-13-01', 'yesterday', '..%2Fetc'])(

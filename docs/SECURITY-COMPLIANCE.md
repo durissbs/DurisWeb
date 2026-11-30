@@ -118,7 +118,7 @@ dependency-security guarantee.
 | 3 | Flatfiles and connection log | MUD -> web | Trusted filesystem under `MUD_DIR` | Canonical containment, bounded strict parsing, per-hook health; still unauthenticated by construction |
 | 4 | Process control | Web -> MUD host | Admin permissions and constrained command construction | Existing permission/rate-limit contracts retained |
 | 5 | Interactive terminal | Web -> host | Admin permission plus live per-session authorization | Always-on recovery path; bubblewrap deliberately shares network and PID namespace |
-| 6 | Server command log files | MUD host -> web | Trusted filesystem at `SERVER_COMMAND_LOG_DIR`, read-only | Size-bounded strict line parsing and SHA-256 chain check; shown publicly at `/server-commands`; unset path answers 503 |
+| 6 | Server command log files | MUD host -> web | Trusted filesystem at `SERVER_COMMAND_LOG_DIR`, read-only | Streamed strict line parsing (64 KB per line), SHA-256, seq and retention-aware chain check; written only by the `duris-audit` system user; shown publicly at `/server-commands`; unset path answers 503 |
 
 ### Hook-Control Guarantees
 

@@ -22,22 +22,54 @@ export interface ServerCommandEntry {
   hash: string
 }
 
-export interface ServerCommandDay {
+export interface ServerCommandChain {
+  intact: boolean
+  brokenAtLine?: number
+  reason?: 'changed' | 'earlier-days-missing'
+  startsChain: boolean
+}
+
+export interface ServerCommandPage {
   date: string
-  /** Newest first. */
+  /** Matching entries, newest first. */
   entries: ServerCommandEntry[]
   total: number
-  chain: { intact: boolean; brokenAtLine?: number; startsChain: boolean }
+  matched: number
+  nextBefore: number | null
+  accounts: string[]
+  keys: string[]
+  chain: ServerCommandChain
+}
+
+export interface ServerCommandDays {
+  /** Newest first. */
+  days: string[]
+  head: { seq: number; hash: string; time: string } | null
+}
+
+export interface ServerCommandFilters {
+  text: string
+  account: string
+  key: string
+  kind: ServerCommandKind | ''
 }
 
 export const serverCommandsApi = {
   getDays: async () => {
     const response = await api.get('/api/public/server-commands')
-    return response.data as { days: string[] }
+    return response.data as ServerCommandDays
   },
 
-  getDay: async (date: string) => {
-    const response = await api.get(`/api/public/server-commands/${date}`)
-    return response.data as ServerCommandDay
+  getPage: async (date: string, filters: ServerCommandFilters, before?: number) => {
+    const response = await api.get(`/api/public/server-commands/${date}`, {
+      params: {
+        before,
+        q: filters.text || undefined,
+        account: filters.account || undefined,
+        key: filters.key || undefined,
+        kind: filters.kind || undefined,
+      },
+    })
+    return response.data as ServerCommandPage
   },
 }
