@@ -569,7 +569,8 @@ profile for the configured bubblewrap executable that permits `userns`, and
 verify the terminal sandbox under the application unit's restrictions.
 
 The cloudflared launcher uses only the selected tunnel's connector token from
-`CLOUDFLARE_TUNNEL_TOKEN` in the owner-controlled mode-0600 deployment input.
+`CLOUDFLARE_TUNNEL_TOKEN` in the owner-controlled mode-0600 file specified by
+`DEPLOYMENT_ENV_FILE`. The renderer can use a separate input without any token.
 It makes no Cloudflare API request at startup and needs no account-management or
 DNS-edit credential. It validates the deployment file and runtime directory,
 writes a mode-0600 token file for cloudflared 2025.4.0 or newer, and strips the
