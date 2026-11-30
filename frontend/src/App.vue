@@ -24,6 +24,7 @@ import { parseAnsiForVue } from './utils/ansiParser'
 import BuilderNotificationBell from './components/builder/BuilderNotificationBell.vue'
 import {
   Play,
+  Copy,
   User,
   KeyRound,
   LogOut,
@@ -96,12 +97,20 @@ const {
   siteTitle,
   siteLogoUrl,
   supportUrl,
-  mudHost,
-  mudPort,
+  mudAddress,
   mudPortTls,
   isAvailable: isSiteConfigAvailable,
   loadConfig,
 } = useSiteConfig()
+
+async function copyMudAddress() {
+  try {
+    await navigator.clipboard.writeText(mudAddress.value)
+    success('MUD address copied')
+  } catch {
+    warning('Unable to copy the MUD address')
+  }
+}
 
 watch(siteTitle, (title) => {
   if (title) document.title = title
@@ -550,20 +559,29 @@ const isPlayPage = computed(() => route.path === '/play')
         </nav>
 
         <div class="flex shrink-0 items-center gap-5">
-          <!-- MUD address: wide screens only, click to play -->
-          <RouterLink
+          <div
             v-if="isSiteConfigAvailable"
-            to="/play"
-            class="mud-address hidden items-center gap-3 border-l border-border pl-5 transition-colors hover:text-vermilion 2xl:flex"
+            class="mud-address hidden items-center gap-2 border-l border-border pl-5 2xl:flex"
           >
-            <Play class="h-4 w-4 text-vermilion" aria-hidden="true" />
-            <span class="flex flex-col leading-tight">
-              <span class="index-label text-bone-muted">{{ mudHost }}</span>
-              <span class="index-label">
-                Port {{ mudPort }}<span v-if="mudPortTls"> · TLS {{ mudPortTls }}</span>
+            <RouterLink
+              to="/play"
+              class="flex items-center gap-3 transition-colors hover:text-vermilion"
+            >
+              <Play class="h-4 w-4 text-vermilion" aria-hidden="true" />
+              <span class="flex flex-col leading-tight">
+                <span class="index-label">{{ mudAddress }}</span>
+                <span v-if="mudPortTls" class="index-label text-bone-muted">TLS {{ mudPortTls }}</span>
               </span>
-            </span>
-          </RouterLink>
+            </RouterLink>
+            <button
+              type="button"
+              aria-label="Copy MUD address"
+              class="rounded p-2 transition-colors hover:text-vermilion focus-visible:ring-2"
+              @click="copyMudAddress"
+            >
+              <Copy class="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
 
           <!-- Builder Notification Bell (only for authenticated users) -->
           <BuilderNotificationBell v-if="isAuthenticated" />
