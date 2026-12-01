@@ -44,14 +44,19 @@ const router = createRouter({
       component: () => import('../views/StatsView.vue'),
     },
     {
+      path: '/statistics/player-activity',
+      name: 'player-activity',
+      component: () => import('../views/PlayerActivityView.vue'),
+    },
+    {
       path: '/statistics/faction-activity',
       name: 'faction-activity',
-      component: () => import('../views/FactionActivityView.vue'),
+      redirect: '/statistics/player-activity',
     },
     {
       path: '/statistics/faction-overlap',
       name: 'faction-overlap',
-      component: () => import('../views/FactionOverlapView.vue'),
+      redirect: '/statistics/player-activity',
     },
     {
       path: '/frag-leaderboard',

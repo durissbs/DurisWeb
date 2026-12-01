@@ -778,3 +778,52 @@ One day's missing start times are filled at the newest observed minute offset.
 Across a half-hour DST change, additional observed start times remain separate
 and are explained above the single-row, horizontally scrollable daily chart;
 they do not create a second day of empty placeholders or claim identical windows.
+
+
+### Public player activity dashboard
+
+`GET /api/public/statistics/player-activity?days=7|14|30` (default 30) returns
+`{ days, publishedBefore, hours, accounts }`. The exclusive UTC cutoff is
+the same as faction activity and overlap: only complete UTC days that ended
+at least 24 hours ago. Invalid windows return 400, clock/timeout unavailability
+returns 503, and invalid population samples or query failure return 500.
+Responses use no-store; concurrent reads share a bounded in-process cache
+keyed by window and cutoff. No current-presence cache is used.
+
+Population hours contain sampled total peak (maximum simultaneous sum, not
+the sum of separate faction peaks), total and four faction sample-weighted
+averages, sample counts and dated UTC bucket starts. Missing samples are not
+zero. The UI converts bucket starts to historical local time, with minute
+offsets preserved, and reuses the existing daily and overlap views. A full
+24-hour axis at the latest observed offset is retained; missing cells are null,
+and additional observed shifted starts remain separate.
+
+Account aggregates come from MUD-owned `session_audit_outcome`, read only
+through mudPool: event_type=1, event-time account_name and is_staff snapshots.
+Distinct lowercase mortal accounts are counted independently per UTC day
+and per UTC month (six calendar months including the latest published month).
+No identifiers or raw audit records leave the database. Reconnects and account
+menu authentication are not new character-entry events. Unknown snapshots
+are excluded; days/months without known identities are omitted. The MUD audit
+contract has no authoritative coverage/continuity marker: all returned buckets
+have partial=true, including older months. Counts are observed lower bounds,
+not verified totals. The UI shows the mean over observed days and its denominator;
+missing days remain unknown, never assumed zero. A verified full-window average
+would require durable coverage metadata. The migration
+0037_session_audit_identity and compatible MUD writer are prerequisites for
+unique-account counts; no legacy reconstruction from current player_data.
+Account read failure yields accounts=null while population remains available.
+There is no change to game audit retention, schema or writes.
+
+The page is /statistics/player-activity; both previous statistics routes
+redirect to it. Existing API routes remain compatible. The two legacy daily
+routes share a 60-request/minute limiter per client and at most two pending
+reads per process, with 4-second deadlines, SQL statement limits, coalescing
+and bounded in-process entries. Only positive recent (30 calendar-day) daily
+results use Redis; older dates remain queryable without allocating Redis keys.
+
+The former /stats/ static export namespace returns 404/no-store before either
+static root or SPA fallback. Before public rollout, disable the old game login
+stats timer, remove its public export files and purge cached /stats/ responses
+at any edge or alternate ingress. Confirm that no direct static origin serves
+the legacy files. This PR does not perform production operations.

@@ -26,3 +26,11 @@ export function useAvailableDates() {
     staleTime: 1000 * 60 * 10, // 10 minutes
   })
 }
+
+export function usePlayerActivity(days: MaybeRef<FactionOverlapDays>) {
+  return useQuery({
+    queryKey: computed(() => ['player-activity', unref(days)]),
+    queryFn: () => publicStatsApi.getPlayerActivity(unref(days)),
+    staleTime: 1000 * 60,
+  })
+}

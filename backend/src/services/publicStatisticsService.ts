@@ -174,41 +174,109 @@ export interface FactionActivityPoint {
   undeads: number;
 }
 
+// Limit legacy requests across all dates, including historical dates outside
+// the UI's date picker. An aborted read keeps its slot until its I/O settles.
+interface HistoricalRead<T> {
+  result: Promise<T>;
+  expiresAt?: bigint;
+}
+const dailyReads = new Map<number, HistoricalRead<FactionActivityPoint[]>>();
+const dateListReads = new Map<number, HistoricalRead<string[]>>();
+let historicalPending = 0;
+const MAX_HISTORICAL_PENDING = 2;
+const MAX_HISTORICAL_ENTRIES = 32;
+
+function boundedHistory<T>(
+  reads: Map<number, HistoricalRead<T>>,
+  key: number,
+  read: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const existing = reads.get(key);
+  if (
+    existing &&
+    (existing.expiresAt === undefined || process.hrtime.bigint() < existing.expiresAt)
+  ) {
+    return existing.result;
+  }
+  if (historicalPending >= MAX_HISTORICAL_PENDING) {
+    throw new PublicStatisticsUnavailableError();
+  }
+  reads.delete(key);
+  if (reads.size >= MAX_HISTORICAL_ENTRIES) {
+    for (const [oldKey, entry] of reads) {
+      if (entry.expiresAt !== undefined) {
+        reads.delete(oldKey);
+        break;
+      }
+    }
+  }
+  historicalPending++;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  const work = read(controller.signal);
+  const result = Promise.race([
+    work,
+    new Promise<T>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        const error = new PublicStatisticsUnavailableError();
+        controller.abort(error);
+        reject(error);
+      }, 4000);
+      timer.unref();
+    }),
+  ]);
+  const entry: HistoricalRead<T> = { result };
+  reads.set(key, entry);
+  const settle = (seconds: number) => {
+    clearTimeout(timer);
+    historicalPending--;
+    entry.expiresAt = process.hrtime.bigint() + BigInt(seconds) * 1_000_000_000n;
+  };
+  void work.then(
+    () => settle(CACHE_TTL),
+    () => settle(60),
+  );
+  return result;
+}
+
 /** Read recorded faction samples for one eligible UTC day. */
 export async function getFactionActivity(date: string): Promise<FactionActivityPoint[]> {
   const start = Date.parse(`${date}T00:00:00Z`) / 1000;
-  // Enforce the publication boundary before reading cache as well as SQL.
   const cutoff = publicationCutoff();
   if (!Number.isFinite(start) || cutoff === null || start >= cutoff) return [];
 
-  const cacheKey = `${CACHE_KEY_PREFIX}faction_activity:${date}`;
-  const cached = await getCache<FactionActivityPoint[]>(cacheKey);
-  assertPublicationEligible(start + DAY_SECONDS);
-  if (cached) return cached;
+  const data = await boundedHistory(dailyReads, start, async (signal) => {
+    // Retain compatibility for older dates, without allowing arbitrary dates
+    // to allocate Redis keys. Recent dates share the existing cache.
+    const useRedis = start >= cutoff - 30 * DAY_SECONDS;
+    const cacheKey = `${CACHE_KEY_PREFIX}faction_activity:${date}`;
+    const cached = useRedis ? await getCache<FactionActivityPoint[]>(cacheKey) : null;
+    signal.throwIfAborted();
+    assertPublicationEligible(start + DAY_SECONDS);
+    if (cached) return cached;
 
-  const [rows] = await mudPool.query<RowDataPacket[]>(
-    `SELECT
-       date as timestamp,
-       goods_count as goods,
-       evils_count as evils,
-       undeads_count as undeads,
-       COALESCE(illithids_count, 0) as neutrals
-     FROM statistics
-     WHERE date >= ? AND date < ?
-     ORDER BY date ASC`,
-    [start, start + DAY_SECONDS],
-  );
-
-  const data: FactionActivityPoint[] = rows.map((row) => ({
-    timestamp: row.timestamp,
-    goods: row.goods ?? 0,
-    evils: row.evils ?? 0,
-    neutrals: row.neutrals ?? 0,
-    undeads: row.undeads ?? 0,
-  }));
-
-  assertPublicationEligible(start + DAY_SECONDS);
-  await setCache(cacheKey, data, CACHE_TTL);
+    const rows = await activityQuery(
+      `/*M!100100 SET STATEMENT max_statement_time=2 FOR */
+       SELECT /*+ MAX_EXECUTION_TIME(2000) */
+         date as timestamp, goods_count as goods, evils_count as evils,
+         undeads_count as undeads, COALESCE(illithids_count, 0) as neutrals
+       FROM statistics WHERE date >= ? AND date < ? ORDER BY date ASC`,
+      [start, start + DAY_SECONDS],
+      signal,
+    );
+    const points: FactionActivityPoint[] = rows.map((row) => ({
+      timestamp: row.timestamp,
+      goods: row.goods ?? 0,
+      evils: row.evils ?? 0,
+      neutrals: row.neutrals ?? 0,
+      undeads: row.undeads ?? 0,
+    }));
+    assertPublicationEligible(start + DAY_SECONDS);
+    if (useRedis && points.length) await setCache(cacheKey, points, CACHE_TTL);
+    signal.throwIfAborted();
+    assertPublicationEligible(start + DAY_SECONDS);
+    return points;
+  });
   assertPublicationEligible(start + DAY_SECONDS);
   return data;
 }
@@ -437,27 +505,266 @@ async function readFactionOverlap(
 export async function getAvailableDates(): Promise<string[]> {
   const cutoff = publicationCutoff();
   if (cutoff === null) return [];
-  // A new UTC day must not reuse yesterday's list across the release boundary.
-  const cacheKey = `${CACHE_KEY_PREFIX}available_dates:${cutoff}`;
-  const cached = await getCache<string[]>(cacheKey);
-  assertPublicationEligible(cutoff);
-  if (cached) return cached;
+  const dates = await boundedHistory(dateListReads, cutoff, async (signal) => {
+    const cacheKey = `${CACHE_KEY_PREFIX}available_dates:${cutoff}`;
+    const cached = await getCache<string[]>(cacheKey);
+    signal.throwIfAborted();
+    assertPublicationEligible(cutoff);
+    if (cached) return cached;
 
-  // Epoch arithmetic avoids database/session timezone-dependent calendar dates.
-  const [rows] = await mudPool.query<RowDataPacket[]>(
-    `SELECT DISTINCT FLOOR(date / 86400) as utc_day
-     FROM statistics
-     WHERE date < ?
-     ORDER BY utc_day DESC
-     LIMIT 30`,
-    [cutoff],
-  );
-
-  const dates = rows.map((row) =>
-    new Date(Number(row.utc_day) * DAY_SECONDS * 1000).toISOString().slice(0, 10),
-  );
-  assertPublicationEligible(cutoff);
-  await setCache(cacheKey, dates, CACHE_TTL);
+    const rows = await activityQuery(
+      `/*M!100100 SET STATEMENT max_statement_time=2 FOR */
+       SELECT /*+ MAX_EXECUTION_TIME(2000) */ DISTINCT FLOOR(date / 86400) as utc_day
+       FROM statistics WHERE date < ? ORDER BY utc_day DESC LIMIT 30`,
+      [cutoff],
+      signal,
+    );
+    const result = rows.map((row) =>
+      new Date(Number(row.utc_day) * DAY_SECONDS * 1000).toISOString().slice(0, 10),
+    );
+    assertPublicationEligible(cutoff);
+    await setCache(cacheKey, result, CACHE_TTL);
+    signal.throwIfAborted();
+    assertPublicationEligible(cutoff);
+    return result;
+  });
   assertPublicationEligible(cutoff);
   return dates;
+}
+
+export interface PlayerActivityHour {
+  timestamp: number;
+  samples: number;
+  totalPeak: number;
+  totalAverage: number;
+  goodsAverage: number;
+  evilsAverage: number;
+  neutralsAverage: number;
+  undeadsAverage: number;
+}
+
+export interface AccountActivityBucket {
+  period: string;
+  uniqueAccounts: number;
+  partial: boolean;
+}
+
+export interface PlayerActivity {
+  days: FactionOverlapDays;
+  publishedBefore: string;
+  hours: PlayerActivityHour[];
+  accounts: {
+    daily: AccountActivityBucket[];
+    monthly: AccountActivityBucket[];
+  } | null;
+}
+
+// One bounded read per reporting window. Keep timed-out reads shared until
+// they settle, and never reuse a result across a publication boundary.
+const playerActivityReads = new Map<
+  FactionOverlapDays,
+  { cutoff: number; result: Promise<PlayerActivity>; expiresAt?: bigint }
+>();
+
+export async function getPlayerActivity(days: FactionOverlapDays): Promise<PlayerActivity> {
+  const cutoff = publicationCutoff();
+  if (cutoff === null) throw new PublicStatisticsUnavailableError();
+  let entry = playerActivityReads.get(days);
+  if (entry && entry.cutoff !== cutoff && entry.expiresAt === undefined) {
+    throw new PublicStatisticsUnavailableError();
+  }
+  if (
+    !entry ||
+    entry.cutoff !== cutoff ||
+    (entry.expiresAt !== undefined && process.hrtime.bigint() >= entry.expiresAt)
+  ) {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const read = readPlayerActivity(days, cutoff, controller.signal);
+    const result = Promise.race([
+      read,
+      new Promise<PlayerActivity>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          const error = new PublicStatisticsUnavailableError();
+          controller.abort(error);
+          reject(error);
+        }, 8000);
+        timer.unref();
+      }),
+    ]);
+    const current: { cutoff: number; result: Promise<PlayerActivity>; expiresAt?: bigint } = {
+      cutoff,
+      result,
+    };
+    playerActivityReads.set(days, current);
+    void read.then(
+      (value) => {
+        clearTimeout(timer);
+        current.expiresAt =
+          process.hrtime.bigint() + BigInt(value.accounts ? CACHE_TTL : 60) * 1_000_000_000n;
+      },
+      () => {
+        clearTimeout(timer);
+        current.expiresAt = process.hrtime.bigint() + 60_000_000_000n;
+      },
+    );
+    entry = current;
+  }
+  const result = await entry.result;
+  assertPublicationEligible(cutoff);
+  return result;
+}
+
+async function activityQuery(
+  sql: string,
+  values: number[],
+  signal: AbortSignal,
+): Promise<RowDataPacket[]> {
+  signal.throwIfAborted();
+  const connection = await mudPool.getConnection();
+  if (signal.aborted) {
+    connection.release();
+    signal.throwIfAborted();
+  }
+  const abortQuery = () => connection.destroy();
+  signal.addEventListener('abort', abortQuery, { once: true });
+  try {
+    const [rows] = await connection.query<RowDataPacket[]>({ sql, values, timeout: 2500 });
+    signal.throwIfAborted();
+    connection.release();
+    return rows;
+  } catch (error) {
+    if (!signal.aborted) connection.destroy();
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', abortQuery);
+  }
+}
+
+async function readPlayerActivity(
+  days: FactionOverlapDays,
+  cutoff: number,
+  signal: AbortSignal,
+): Promise<PlayerActivity> {
+  const start = cutoff - days * DAY_SECONDS;
+  const rows = await activityQuery(
+    `/*M!100100 SET STATEMENT max_statement_time=2 FOR */
+     SELECT /*+ MAX_EXECUTION_TIME(2000) */
+       FLOOR(date / 3600) * 3600 AS hour_start,
+       COUNT(*) AS samples,
+       SUM(goods_count IS NULL OR goods_count < 0 OR goods_count != FLOOR(goods_count) OR
+           evils_count IS NULL OR evils_count < 0 OR evils_count != FLOOR(evils_count) OR
+           undeads_count IS NULL OR undeads_count < 0 OR undeads_count != FLOOR(undeads_count) OR
+           COALESCE(illithids_count, 0) < 0 OR
+           COALESCE(illithids_count, 0) != FLOOR(COALESCE(illithids_count, 0))) AS invalid_samples,
+       MAX(goods_count + evils_count + undeads_count + COALESCE(illithids_count, 0)) AS total_peak,
+       AVG(goods_count + evils_count + undeads_count + COALESCE(illithids_count, 0)) AS total_average,
+       AVG(goods_count) AS goods_average,
+       AVG(evils_count) AS evils_average,
+       AVG(COALESCE(illithids_count, 0)) AS neutrals_average,
+       AVG(undeads_count) AS undeads_average
+     FROM statistics
+     WHERE date >= ? AND date < ?
+     GROUP BY hour_start
+     ORDER BY hour_start`,
+    [start, cutoff],
+    signal,
+  );
+  const hours = rows.map((row): PlayerActivityHour => {
+    const timestamp = toCount(row.hour_start, 'hour_start');
+    const samples = toCount(row.samples, 'samples');
+    if (
+      timestamp % 3600 !== 0 ||
+      timestamp < start ||
+      timestamp >= cutoff ||
+      samples === 0 ||
+      toCount(row.invalid_samples, 'invalid_samples') !== 0
+    ) {
+      throw new Error('invalid player activity sample');
+    }
+    return {
+      timestamp,
+      samples,
+      totalPeak: toCount(row.total_peak, 'total_peak'),
+      totalAverage: toAverage(row.total_average, 'total_average'),
+      goodsAverage: toAverage(row.goods_average, 'goods_average'),
+      evilsAverage: toAverage(row.evils_average, 'evils_average'),
+      neutralsAverage: toAverage(row.neutrals_average, 'neutrals_average'),
+      undeadsAverage: toAverage(row.undeads_average, 'undeads_average'),
+    };
+  });
+  assertPublicationEligible(cutoff);
+
+  let accounts: PlayerActivity['accounts'] = null;
+  try {
+    // Snapshot identity and staff status at entry, never current character
+    // ownership. The latest calendar month may be partial. Bound to six months.
+    const newest = new Date((cutoff - 1) * 1000);
+    const monthStart = Date.UTC(newest.getUTCFullYear(), newest.getUTCMonth() - 5, 1) / 1000;
+    const accountRows = await activityQuery(
+      `/*M!100100 SET STATEMENT max_statement_time=2 FOR */
+       SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'day' AS kind,
+         DATE_FORMAT(DATE_ADD('1970-01-01', INTERVAL FLOOR(UNIX_TIMESTAMP(occurred_at) / 86400) DAY), '%Y-%m-%d') AS period,
+         COUNT(DISTINCT CASE WHEN is_staff = 0 THEN LOWER(NULLIF(account_name, '')) END) AS accounts,
+         SUM(NULLIF(account_name, '') IS NOT NULL AND is_staff IN (0, 1)) AS known,
+         COUNT(*) AS events
+       FROM session_audit_outcome
+       WHERE event_type = 1 AND occurred_at >= FROM_UNIXTIME(?) AND occurred_at < FROM_UNIXTIME(?)
+       GROUP BY period
+       UNION ALL
+       SELECT 'month' AS kind,
+         DATE_FORMAT(DATE_ADD('1970-01-01', INTERVAL FLOOR(UNIX_TIMESTAMP(occurred_at) / 86400) DAY), '%Y-%m') AS period,
+         COUNT(DISTINCT CASE WHEN is_staff = 0 THEN LOWER(NULLIF(account_name, '')) END) AS accounts,
+         SUM(NULLIF(account_name, '') IS NOT NULL AND is_staff IN (0, 1)) AS known,
+         COUNT(*) AS events
+       FROM session_audit_outcome
+       WHERE event_type = 1 AND occurred_at >= FROM_UNIXTIME(?) AND occurred_at < FROM_UNIXTIME(?)
+       GROUP BY period`,
+      [start, cutoff, monthStart, cutoff],
+      signal,
+    );
+    const daily: AccountActivityBucket[] = [];
+    const monthly: AccountActivityBucket[] = [];
+    for (const row of accountRows) {
+      const known = toCount(row.known ?? 0, 'known');
+      const events = toCount(row.events, 'events');
+      if (known === 0) continue; // No reliable identity history for this bucket.
+      const count = toCount(row.accounts, 'accounts');
+      if (known > events || count > known || typeof row.period !== 'string') {
+        throw new Error('invalid account activity aggregate');
+      }
+      const day = row.kind === 'day';
+      if (!day && row.kind !== 'month') throw new Error('invalid account activity period');
+      const periodStart =
+        Date.parse(day ? row.period + 'T00:00:00Z' : row.period + '-01T00:00:00Z') / 1000;
+      const canonical = new Date(periodStart * 1000).toISOString().slice(0, day ? 10 : 7);
+      if (
+        canonical !== row.period ||
+        periodStart < (day ? start : monthStart) ||
+        periodStart >= cutoff
+      ) {
+        throw new Error('invalid account activity period boundary');
+      }
+      const bucket = {
+        period: row.period,
+        uniqueAccounts: count,
+        // An audit row proves an entry, not that the entire period was
+        // retained or that the writer was active throughout. No authoritative
+        // continuity/retention marker exists in the current MUD contract.
+        partial: true,
+      };
+      (day ? daily : monthly).push(bucket);
+    }
+    accounts = {
+      daily: daily.sort((a, b) => a.period.localeCompare(b.period)),
+      monthly: monthly.sort((a, b) => a.period.localeCompare(b.period)),
+    };
+  } catch {
+    // Migration/grants/history may be unavailable. Do not infer from current
+    // player_data, expose SQL details, or discard the independent population data.
+    signal.throwIfAborted();
+    logger.warn('Public account activity history unavailable');
+  }
+  assertPublicationEligible(cutoff);
+  return { days, publishedBefore: new Date(cutoff * 1000).toISOString(), hours, accounts };
 }

@@ -13,7 +13,9 @@ import {
 } from '@/utils/factionOverlap'
 
 const dayOptions: FactionOverlapDays[] = [7, 14, 30]
-const days = ref<FactionOverlapDays>(14)
+const props = defineProps<{ embedded?: boolean; reportingDays?: FactionOverlapDays }>()
+const localDays = ref<FactionOverlapDays>(14)
+const days = computed(() => props.reportingDays ?? localDays.value)
 
 const { data, isLoading, isError, refetch } = useFactionOverlap(days)
 
@@ -60,15 +62,16 @@ function hourLabel(hour: LocalOverlapHour): string {
 </script>
 
 <template>
-  <div class="container mx-auto px-4 py-8">
+  <div :class="embedded ? 'space-y-4' : 'container mx-auto px-4 py-8'">
     <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between mb-8 gap-4">
       <div>
-        <h1 class="text-4xl md:text-5xl text-foreground mb-2">Faction Overlap</h1>
+        <component :is="embedded ? 'h2' : 'h1'" class="text-3xl text-foreground mb-2">Faction Overlap</component>
         <p class="text-muted-foreground max-w-3xl">
           When goods and evils are most often online at the same time. Times are shown in your
           timezone ({{ zone }}). Complete UTC days appear after a minimum 24-hour delay.
         </p>
         <RouterLink
+          v-if="!embedded"
           to="/statistics/faction-activity"
           class="mt-2 inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
@@ -76,7 +79,7 @@ function hourLabel(hour: LocalOverlapHour): string {
         </RouterLink>
       </div>
 
-      <div role="group" aria-label="Days to include" class="inline-flex gap-1 rounded-lg border border-border bg-card p-1 self-start lg:self-auto">
+      <div v-if="!embedded" role="group" aria-label="Days to include" class="inline-flex gap-1 rounded-lg border border-border bg-card p-1 self-start lg:self-auto">
         <button
           v-for="option in dayOptions"
           :key="option"
@@ -88,7 +91,7 @@ function hourLabel(hour: LocalOverlapHour): string {
               ? 'bg-vermilion-deep text-white shadow-sm'
               : 'text-muted-foreground hover:bg-ink-high hover:text-foreground',
           ]"
-          @click="days = option"
+          @click="localDays = option"
         >
           Last {{ option }} days
         </button>

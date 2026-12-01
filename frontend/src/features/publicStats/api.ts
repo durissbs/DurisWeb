@@ -22,6 +22,11 @@ export const publicStatsApi = {
     return response.data as { dates: string[] }
   },
 
+  getPlayerActivity: async (days: FactionOverlapDays) => {
+    const response = await api.get('/api/public/statistics/player-activity', { params: { days } })
+    return response.data as PlayerActivity
+  },
+
   getFactionOverlap: async (days: FactionOverlapDays) => {
     const response = await api.get(`/api/public/statistics/faction-overlap`, {
       params: { days },
@@ -52,4 +57,31 @@ export interface FactionOverlap {
   lastDate: string | null
   samples: number
   hours: FactionOverlapHour[]
+}
+
+export interface PlayerActivityHour {
+  timestamp: number
+  samples: number
+  totalPeak: number
+  totalAverage: number
+  goodsAverage: number
+  evilsAverage: number
+  neutralsAverage: number
+  undeadsAverage: number
+}
+
+export interface AccountActivityBucket {
+  period: string
+  uniqueAccounts: number
+  partial: boolean
+}
+
+export interface PlayerActivity {
+  days: FactionOverlapDays
+  publishedBefore: string
+  hours: PlayerActivityHour[]
+  accounts: {
+    daily: AccountActivityBucket[]
+    monthly: AccountActivityBucket[]
+  } | null
 }

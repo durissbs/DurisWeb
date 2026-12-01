@@ -39,6 +39,7 @@ import kofiRoutes from './routes/kofi.js';
 import { AppError, apiNotFound, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { generateCsrfToken, verifyCsrfToken } from './middleware/csrf.js';
 import { fingerprintedFrontendAssets } from './middleware/frontendAssets.js';
+import { blockLegacyLoginExport } from './middleware/blockLegacyLoginExport.js';
 import { canonicalHost } from './middleware/canonicalHost.js';
 import { configureRequestBodyParsers } from './middleware/requestLimits.js';
 import { getPvPEventDetail } from './services/pvpService.js';
@@ -188,6 +189,9 @@ export function createApp({
   app.use('/api/public/server-commands', serverCommandRoutes);
   app.use('/api/hooks', hookRoutes);
   app.use('/api', apiNotFound);
+
+  // Retire the former login exporter before either static root or SPA fallback.
+  app.use(blockLegacyLoginExport);
 
   // Serve static maps (works in both dev and prod)
   const publicPath = path.join(process.cwd(), 'public');

@@ -10,7 +10,9 @@ const destroy = jest.fn();
 const getConnection = jest.fn<() => Promise<unknown>>();
 jest.unstable_mockModule('../../db/connection.js', () => ({ mudPool: { query, getConnection } }));
 jest.unstable_mockModule('../../db/redis.js', () => ({ getCache, setCache }));
-jest.unstable_mockModule('../../utils/logger.js', () => ({ default: { error: jest.fn() } }));
+jest.unstable_mockModule('../../utils/logger.js', () => ({
+  default: { error: jest.fn(), warn: jest.fn() },
+}));
 
 let app: express.Express;
 beforeEach(async () => {
@@ -35,8 +37,15 @@ describe('public faction activity', () => {
     const dates = await request(app).get('/statistics/available-dates');
     expect(dates.status).toBe(200);
     expect(dates.body.dates).toEqual(['2026-10-16', '2026-10-15']);
-    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('WHERE date < ?'), [1792195200]);
-    expect(query.mock.calls[0]?.[0]).not.toContain('FROM_UNIXTIME');
+    expect(query).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sql: expect.stringContaining('WHERE date < ?'),
+        values: [1792195200],
+      }),
+    );
+    expect(query.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({ sql: expect.not.stringContaining('FROM_UNIXTIME') }),
+    );
 
     const points = [{ timestamp: 1792108800, goods: 3, evils: 2, neutrals: 1, undeads: 4 }];
     query.mockResolvedValueOnce([points]);
@@ -46,8 +55,10 @@ describe('public faction activity', () => {
     expect(activity.status).toBe(200);
     expect(activity.body.data).toEqual(points);
     expect(query).toHaveBeenLastCalledWith(
-      expect.stringContaining('date >= ? AND date < ?'),
-      [1792108800, 1792195200],
+      expect.objectContaining({
+        sql: expect.stringContaining('date >= ? AND date < ?'),
+        values: [1792108800, 1792195200],
+      }),
     );
   });
 
@@ -71,9 +82,11 @@ describe('public faction activity', () => {
     jest.advanceTimersByTime(1000);
     await request(app).get('/statistics/available-dates');
     expect(getCache.mock.calls[1]?.[0]).not.toBe(oldKey);
-    expect(query).toHaveBeenLastCalledWith(expect.any(String), [1792281600]);
+    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ values: [1792281600] }));
     await request(app).get('/statistics/faction-activity?date=2026-10-17');
-    expect(query).toHaveBeenLastCalledWith(expect.any(String), [1792195200, 1792281600]);
+    expect(query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ values: [1792195200, 1792281600] }),
+    );
   });
 
   it.each(['2026-02-30', '2026-13-01', '2026-1-01', 'invalid', '2026-10-16&date=2026-10-15'])(
@@ -101,6 +114,50 @@ describe('public faction activity', () => {
     const response = await request(app).get('/statistics/faction-activity?date=2026-10-16');
     expect(response.body.data).toEqual(points);
     expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe('bounded historical reads', () => {
+  it('does not allocate Redis keys for arbitrary old dates or recent empty days', async () => {
+    query.mockResolvedValue([[]]);
+    for (const date of ['2001-01-01', '2002-02-02', '2026-10-16']) {
+      const response = await request(app).get('/statistics/faction-activity?date=' + date);
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual([]);
+    }
+    expect(getCache).toHaveBeenCalledTimes(1);
+    expect(setCache).not.toHaveBeenCalled();
+  });
+
+  it('shares duplicate reads and bounds stalled checkout across legacy endpoints', async () => {
+    const { getFactionActivity, getAvailableDates } = await import(
+      '../../services/publicStatisticsService.js'
+    );
+    const stalled = new Promise<never>(() => {});
+    getConnection.mockReturnValue(stalled);
+    const first = getFactionActivity('2001-01-01');
+    const duplicate = getFactionActivity('2001-01-01');
+    const second = getAvailableDates();
+    const failures = [first, duplicate, second].map((pending) => expect(pending).rejects.toThrow());
+    await Promise.resolve();
+    await Promise.resolve();
+    await expect(getFactionActivity('2002-01-01')).rejects.toThrow();
+    expect(getConnection).toHaveBeenCalledTimes(2);
+    jest.advanceTimersByTime(4000);
+    await Promise.all(failures);
+    await expect(getFactionActivity('2003-01-01')).rejects.toThrow();
+    expect(getConnection).toHaveBeenCalledTimes(2);
+  });
+
+  it('rate limits the two legacy routes together', async () => {
+    query.mockResolvedValue([[]]);
+    for (let i = 0; i < 60; i++) {
+      expect((await request(app).get('/statistics/available-dates')).status).toBe(200);
+    }
+    expect((await request(app).get('/statistics/faction-activity?date=2000-01-01')).status).toBe(
+      429,
+    );
+    expect(query).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -231,7 +288,7 @@ describe('public faction overlap', () => {
       expect.objectContaining({ values: [cutoff - 14 * 86400, cutoff] }),
     );
     expect((await request(app).get('/statistics/available-dates')).status).toBe(200);
-    expect(query).toHaveBeenLastCalledWith(expect.any(String), [cutoff]);
+    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ values: [cutoff] }));
     jest.advanceTimersByTime(13 * 3600_000);
     expect((await request(app).get('/statistics/faction-overlap')).status).toBe(200);
     expect(query).toHaveBeenLastCalledWith(
@@ -240,7 +297,9 @@ describe('public faction overlap', () => {
     expect((await request(app).get('/statistics/faction-activity?date=2026-10-17')).status).toBe(
       200,
     );
-    expect(query).toHaveBeenLastCalledWith(expect.any(String), [cutoff, cutoff + 86400]);
+    expect(query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ values: [cutoff, cutoff + 86400] }),
+    );
     query.mockClear();
     expect(
       (await request(app).get('/statistics/faction-activity?date=2026-10-18')).body.data,
@@ -446,5 +505,118 @@ describe('public faction overlap', () => {
     const response = await request(app).get('/statistics/faction-overlap');
     expect(response.status).toBe(500);
     expect(setCache).not.toHaveBeenCalled();
+  });
+});
+
+describe('public player activity', () => {
+  const cutoff = 1792195200;
+  const hour = {
+    hour_start: cutoff - 3600,
+    samples: 4,
+    invalid_samples: 0,
+    total_peak: 12,
+    total_average: '8.5',
+    goods_average: '4',
+    evils_average: '3',
+    neutrals_average: '1',
+    undeads_average: '0.5',
+  };
+
+  it('bounds both sources by the complete-day cutoff and returns only aggregates', async () => {
+    query.mockResolvedValueOnce([[hour]]).mockResolvedValueOnce([
+      [
+        { kind: 'day', period: '2026-10-16', accounts: 2, known: 4, events: 5 },
+        { kind: 'month', period: '2026-10', accounts: 3, known: 8, events: 9 },
+        { kind: 'month', period: '2026-09', accounts: 0, known: 0, events: 2 },
+      ],
+    ]);
+    const response = await request(app).get('/statistics/player-activity?days=30');
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        values: [cutoff - 30 * 86400, cutoff],
+        sql: expect.stringContaining('MAX(goods_count + evils_count'),
+      }),
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        values: [cutoff - 30 * 86400, cutoff, Date.UTC(2026, 4, 1) / 1000, cutoff],
+        sql: expect.stringContaining(
+          "COUNT(DISTINCT CASE WHEN is_staff = 0 THEN LOWER(NULLIF(account_name, '')) END)",
+        ),
+      }),
+    );
+    expect(response.body).toEqual({
+      days: 30,
+      publishedBefore: '2026-10-17T00:00:00.000Z',
+      hours: [
+        {
+          timestamp: cutoff - 3600,
+          samples: 4,
+          totalPeak: 12,
+          totalAverage: 8.5,
+          goodsAverage: 4,
+          evilsAverage: 3,
+          neutralsAverage: 1,
+          undeadsAverage: 0.5,
+        },
+      ],
+      accounts: {
+        daily: [{ period: '2026-10-16', uniqueAccounts: 2, partial: true }],
+        monthly: [{ period: '2026-10', uniqueAccounts: 3, partial: true }],
+      },
+    });
+    expect((await request(app).get('/statistics/player-activity?days=30')).body).toEqual(
+      response.body,
+    );
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it('never marks retained snapshots as proof of full historical coverage', async () => {
+    query.mockResolvedValueOnce([[]]).mockResolvedValueOnce([
+      [
+        { kind: 'day', period: '2026-10-14', accounts: 0, known: 2, events: 2 },
+        { kind: 'day', period: '2026-10-16', accounts: 4, known: 4, events: 4 },
+        { kind: 'month', period: '2026-09', accounts: 9, known: 9, events: 9 },
+      ],
+    ]);
+    const response = await request(app).get('/statistics/player-activity');
+    expect(response.status).toBe(200);
+    expect(response.body.accounts).toEqual({
+      daily: [
+        { period: '2026-10-14', uniqueAccounts: 0, partial: true },
+        { period: '2026-10-16', uniqueAccounts: 4, partial: true },
+      ],
+      monthly: [{ period: '2026-09', uniqueAccounts: 9, partial: true }],
+    });
+  });
+
+  it('keeps population available when login snapshots are unavailable', async () => {
+    query.mockResolvedValueOnce([[hour]]).mockRejectedValueOnce(new Error('missing migration'));
+    const response = await request(app).get('/statistics/player-activity');
+    expect(response.status).toBe(200);
+    expect(response.body.accounts).toBeNull();
+    expect(response.body.hours).toHaveLength(1);
+  });
+
+  it('rejects an out-of-window population row', async () => {
+    query.mockResolvedValueOnce([[{ ...hour, hour_start: cutoff }]]);
+    const response = await request(app).get('/statistics/player-activity');
+    expect(response.status).toBe(500);
+    expect(response.body).not.toHaveProperty('hours');
+  });
+
+  it('does not publish after an unsafe clock jump', async () => {
+    jest.setSystemTime(new Date('2026-10-19T11:00:00Z'));
+    expect((await request(app).get('/statistics/player-activity')).status).toBe(503);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it.each(['0', '31', '1.5', '90', '07'])('rejects invalid days=%s', async (days) => {
+    expect((await request(app).get('/statistics/player-activity?days=' + days)).status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
   });
 });
