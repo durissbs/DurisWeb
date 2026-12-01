@@ -102,6 +102,8 @@ suite('player activity on disposable MariaDB', () => {
       ],
       monthly: [{ period: '2026-10', uniqueAccounts: 2, partial: true }],
     });
-    expect(JSON.stringify(response.body)).not.toMatch(/Alpha|Beta|Staff|Hidden|Unknown|LogoutOnly/i);
+    expect(JSON.stringify(response.body)).not.toMatch(
+      /Alpha|Beta|Staff|Hidden|Unknown|LogoutOnly/i,
+    );
   });
 });
