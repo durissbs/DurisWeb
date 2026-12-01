@@ -523,7 +523,10 @@ export async function getPlayerActivity(days: FactionOverlapDays): Promise<Playe
         timer.unref();
       }),
     ]);
-    const current: NonNullable<typeof entry> = { cutoff, result };
+    const current: { cutoff: number; result: Promise<PlayerActivity>; expiresAt?: bigint } = {
+      cutoff,
+      result,
+    };
     playerActivityReads.set(days, current);
     void read.then(
       (value) => {
@@ -671,7 +674,9 @@ async function readPlayerActivity(
       const bucket = {
         period: row.period,
         uniqueAccounts: count,
-        partial: known < events || (!day && row.period === utcDate(cutoff - 1).slice(0, 7)),
+        partial:
+          known < events ||
+          (!day && row.period === utcDate(cutoff - 1).slice(0, 7) && new Date(cutoff * 1000).getUTCDate() !== 1),
       };
       (day ? daily : monthly).push(bucket);
     }
