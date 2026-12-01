@@ -31,6 +31,7 @@ vi.mock('../FactionOverlapView.vue', () => ({
     template: '<div data-testid="overlap">{{ reportingDays }}</div>',
   },
 }))
+vi.mock('@/utils/factionOverlap', () => ({ timeZoneLabel: () => 'Australia/Lord_Howe' }))
 import PlayerActivityView from '../PlayerActivityView.vue'
 
 let wrapper: ReturnType<typeof mount>
@@ -78,7 +79,9 @@ describe('Player Activity dashboard', () => {
     expect(summary).toContain('8.0')
     expect(summary).toContain('12')
     expect(summary).toContain('9')
-    expect(summary).toContain('partial')
+    expect(summary).toContain('coverage unverified')
+    expect(summary).toContain('1 of 30 days with recorded identities')
+    expect(summary).toContain('Mean recorded accounts per observed day')
     expect(wrapper.text()).toContain('minimum 24-hour delay')
     expect(wrapper.find('[data-testid="daily-faction"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="overlap"]').text()).toBe('30')
@@ -86,6 +89,21 @@ describe('Player Activity dashboard', () => {
     expect(chart.datasets[0].data).toHaveLength(30)
     expect(chart.datasets[0].data.slice(0, 29)).toEqual(Array(29).fill(null))
     expect(chart.datasets[0].data[29]).toBe(3)
+  })
+
+  it('keeps all 24 hour positions and historical shifted offsets, with missing cells as dashes', () => {
+    const activity = state.data.value
+    if (!activity?.hours[0]) throw new Error('missing fixture')
+    activity.hours.push({
+      ...activity.hours[0],
+      timestamp: Date.parse('2026-10-02T00:00:00Z') / 1000,
+    })
+    wrapper = mount(PlayerActivityView)
+    const headings = wrapper.findAll('table thead th').map((cell) => cell.text())
+    expect(headings).toHaveLength(26)
+    expect(headings).toContain('10:30')
+    expect(headings).toContain('11:00')
+    expect(wrapper.findAll('table tbody td').some((cell) => cell.text() === '—')).toBe(true)
   })
 
   it('shares the selected reporting window with overlap', async () => {
