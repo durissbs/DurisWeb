@@ -62,7 +62,7 @@ function hourLabel(hour: LocalOverlapHour): string {
 </script>
 
 <template>
-  <div  :class="embedded ? 'space-y-4' : 'container mx-auto px-4 py-8'">
+  <div :class="embedded ? 'space-y-4' : 'container mx-auto px-4 py-8'">
     <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between mb-8 gap-4">
       <div>
         <component :is="embedded ? 'h2' : 'h1'" class="text-3xl text-foreground mb-2">Faction Overlap</component>
