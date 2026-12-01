@@ -178,11 +178,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div  :class="embedded ? 'space-y-4' : 'container mx-auto px-4 py-8'">
+  <div :class="embedded ? 'space-y-4' : 'container mx-auto px-4 py-8'">
     <!-- Header with date picker on right -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
       <div>
-        <component :is="embedded ? 'h2' : 'h1'" class="text-3xl text-foreground mb-2">Daily Faction Activity</component>
+        <component :is="embedded ? 'h2' : 'h1'" class="text-3xl text-foreground mb-2">{{ embedded ? 'Daily Faction Activity' : 'Faction Activity' }}</component>
         <p class="text-muted-foreground">
           Recorded player counts by faction. Complete UTC days appear after a minimum 24-hour delay.
         </p>
