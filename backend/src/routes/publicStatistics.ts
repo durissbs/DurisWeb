@@ -7,6 +7,7 @@ import {
   getFactionActivity,
   getAvailableDates,
   getFactionOverlap,
+  getPlayerActivity,
   PublicStatisticsUnavailableError,
 } from '../services/publicStatisticsService.js';
 import logger from '../utils/logger.js';
@@ -89,6 +90,27 @@ router.get('/available-dates', async (_req: Request, res: Response) => {
   } catch (error) {
     logger.error('get available dates error:', error);
     return res.status(500).json({ error: 'failed to get available dates' });
+  }
+});
+
+/** Public historical dashboard. All periods use the existing complete-day cutoff. */
+router.get('/player-activity', overlapLimiter, async (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
+  const days = req.query.days ?? '30';
+  const windowDays = typeof days === 'string'
+    ? FACTION_OVERLAP_DAYS.find((allowed) => String(allowed) === days)
+    : undefined;
+  if (windowDays === undefined) {
+    return res.status(400).json({ error: 'days must be one of 7, 14, 30' });
+  }
+  try {
+    return res.json(await getPlayerActivity(windowDays));
+  } catch (error) {
+    if (error instanceof PublicStatisticsUnavailableError) {
+      return res.status(503).json({ error: 'player activity temporarily unavailable' });
+    }
+    logger.error('Public player activity unavailable');
+    return res.status(500).json({ error: 'failed to get player activity' });
   }
 });
 
