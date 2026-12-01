@@ -385,14 +385,14 @@ const isPlayPage = computed(() => route.path === '/play')
 
 <template>
   <!-- Pop-out window mode: no nav, full screen -->
-  <div v-if="hideNav" class="h-screen w-screen overflow-hidden">
+  <div v-if="hideNav" class="h-full w-screen overflow-hidden">
     <SiteAvailabilityNotice />
     <RouterView />
     <Toaster position="top-right" theme="dark" :rich-colors="true" :close-button="true" />
   </div>
 
   <!-- Normal mode: with nav -->
-  <div v-else class="flex flex-col h-screen bg-background text-foreground">
+  <div v-else class="flex flex-col h-full bg-background text-foreground">
     <!-- Top Progress Bar is handled by NProgress (CSS-based, no component needed) -->
 
     <SiteAvailabilityNotice />
