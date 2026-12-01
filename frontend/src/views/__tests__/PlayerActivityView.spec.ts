@@ -26,7 +26,10 @@ vi.mock('../FactionActivityView.vue', () => ({
   default: { template: '<div data-testid="daily-faction" />' },
 }))
 vi.mock('../FactionOverlapView.vue', () => ({
-  default: { props: ['reportingDays'], template: '<div data-testid="overlap">{{ reportingDays }}</div>' },
+  default: {
+    props: ['reportingDays'],
+    template: '<div data-testid="overlap">{{ reportingDays }}</div>',
+  },
 }))
 import PlayerActivityView from '../PlayerActivityView.vue'
 
@@ -77,7 +80,7 @@ describe('Player Activity dashboard', () => {
     expect(summary).toContain('9')
     expect(summary).toContain('partial')
     expect(wrapper.text()).toContain('minimum 24-hour delay')
-    expect(wrapper.get('[data-testid="daily-faction"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="daily-faction"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="overlap"]').text()).toBe('30')
     const chart = wrapper.getComponent({ name: 'Line' }).props('data')
     expect(chart.datasets[0].data).toHaveLength(30)
@@ -98,7 +101,7 @@ describe('Player Activity dashboard', () => {
     wrapper = mount(PlayerActivityView)
     expect(wrapper.text()).toContain('Account history is temporarily unavailable')
     expect(wrapper.get('[aria-label="Summary"]').text()).toContain('8.0')
-    expect(wrapper.get('[data-testid="overlap"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="overlap"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="line"]').exists()).toBe(false)
   })
 
