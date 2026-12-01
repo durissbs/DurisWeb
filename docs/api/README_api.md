@@ -778,3 +778,37 @@ One day's missing start times are filled at the newest observed minute offset.
 Across a half-hour DST change, additional observed start times remain separate
 and are explained above the single-row, horizontally scrollable daily chart;
 they do not create a second day of empty placeholders or claim identical windows.
+
+
+### Public player activity dashboard
+
+`GET /api/public/statistics/player-activity?days=7|14|30` (default 30) returns
+`{ days, publishedBefore, hours, accounts }`. The exclusive UTC cutoff is
+the same as faction activity and overlap: only complete UTC days that ended
+at least 24 hours ago. Invalid windows return 400, clock/timeout unavailability
+returns 503, and invalid population samples or query failure return 500.
+Responses use no-store; concurrent reads share a bounded in-process cache
+keyed by window and cutoff. No current-presence cache is used.
+
+Population hours contain sampled total peak (maximum simultaneous sum, not
+the sum of separate faction peaks), total and four faction sample-weighted
+averages, sample counts and dated UTC bucket starts. Missing samples are not
+zero. The UI converts bucket starts to historical local time, with minute
+offsets preserved, and reuses the existing daily and overlap views.
+
+Account aggregates come from MUD-owned `session_audit_outcome`, read only
+through mudPool: event_type=1, event-time account_name and is_staff snapshots.
+Distinct lowercase mortal accounts are counted independently per UTC day
+and per UTC month (six calendar months including the latest published month).
+No identifiers or raw audit records leave the database. Reconnects and account
+menu authentication are not new character-entry events. Unknown snapshots
+are excluded; days/months without known identities are omitted, partially
+known buckets and the incomplete latest month are labelled partial. Counts
+cover retained snapshots only, not proof of complete history. The migration
+0037_session_audit_identity and compatible MUD writer are prerequisites for
+unique-account counts; no legacy reconstruction from current player_data.
+Account read failure yields accounts=null while population remains available.
+There is no change to game audit retention, schema or writes.
+
+The page is /statistics/player-activity; both previous statistics routes
+redirect to it. Existing API routes remain compatible.
