@@ -14,6 +14,13 @@ import logger from '../utils/logger.js';
 import { validateDateString } from '../utils/validation.js';
 
 const router: RouterType = Router();
+const historicalLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many historical statistics requests, please slow down' },
+});
 const overlapLimiter = rateLimit({
   windowMs: 60_000,
   limit: 30,
@@ -26,7 +33,7 @@ const overlapLimiter = rateLimit({
  * GET /api/public/statistics/faction-activity
  * get faction activity for a specific date (must be at least 1 day old)
  */
-router.get('/faction-activity', async (req: Request, res: Response) => {
+router.get('/faction-activity', historicalLimiter, async (req: Request, res: Response) => {
   try {
     const { date } = req.query;
 
@@ -42,6 +49,9 @@ router.get('/faction-activity', async (req: Request, res: Response) => {
     const data = await getFactionActivity(date);
     return res.json({ data, date });
   } catch (error) {
+    if (error instanceof PublicStatisticsUnavailableError) {
+      return res.status(503).json({ error: 'faction activity temporarily unavailable' });
+    }
     logger.error('get faction activity error:', error);
     return res.status(500).json({ error: 'failed to get faction activity' });
   }
@@ -83,11 +93,14 @@ router.get('/faction-overlap', overlapLimiter, async (req: Request, res: Respons
  * GET /api/public/statistics/available-dates
  * get list of dates that have statistics data
  */
-router.get('/available-dates', async (_req: Request, res: Response) => {
+router.get('/available-dates', historicalLimiter, async (_req: Request, res: Response) => {
   try {
     const dates = await getAvailableDates();
     return res.json({ dates });
   } catch (error) {
+    if (error instanceof PublicStatisticsUnavailableError) {
+      return res.status(503).json({ error: 'available dates temporarily unavailable' });
+    }
     logger.error('get available dates error:', error);
     return res.status(500).json({ error: 'failed to get available dates' });
   }
