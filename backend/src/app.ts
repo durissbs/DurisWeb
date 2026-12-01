@@ -189,23 +189,8 @@ export function createApp({
   app.use('/api/hooks', hookRoutes);
   app.use('/api', apiNotFound);
 
-  // The former login exporter writes yesterday's totals before the public
-  // statistics cutoff. Never serve its files (including atomic-write temp
-  // files) through either static root or the SPA fallback.
-  app.use((req: Request, res: Response, next) => {
-    let normalized: string;
-    try {
-      normalized = path.posix.normalize(decodeURIComponent(req.path));
-    } catch {
-      res.status(400).end();
-      return;
-    }
-    if (/^\\/stats(?:\\/|$)/i.test(normalized.replace(/^\\/+/, '/'))) {
-      res.set('Cache-Control', 'no-store').status(404).end();
-      return;
-    }
-    next();
-  });
+  // Retire the former login exporter before either static root or SPA fallback.
+  app.use(blockLegacyLoginExport);
 
   // Serve static maps (works in both dev and prod)
   const publicPath = path.join(process.cwd(), 'public');
