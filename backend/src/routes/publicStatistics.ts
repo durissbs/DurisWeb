@@ -97,9 +97,10 @@ router.get('/available-dates', async (_req: Request, res: Response) => {
 router.get('/player-activity', overlapLimiter, async (req: Request, res: Response) => {
   res.set('Cache-Control', 'no-store');
   const days = req.query.days ?? '30';
-  const windowDays = typeof days === 'string'
-    ? FACTION_OVERLAP_DAYS.find((allowed) => String(allowed) === days)
-    : undefined;
+  const windowDays =
+    typeof days === 'string'
+      ? FACTION_OVERLAP_DAYS.find((allowed) => String(allowed) === days)
+      : undefined;
   if (windowDays === undefined) {
     return res.status(400).json({ error: 'days must be one of 7, 14, 30' });
   }
