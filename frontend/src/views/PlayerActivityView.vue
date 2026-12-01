@@ -34,7 +34,9 @@ const average = computed(() =>
     ? hours.value.reduce((sum, hour) => sum + hour.totalAverage * hour.samples, 0) / samples.value
     : null,
 )
-const peak = computed(() => samples.value ? Math.max(...hours.value.map((hour) => hour.totalPeak)) : null)
+const peak = computed(() =>
+  samples.value ? Math.max(...hours.value.map((hour) => hour.totalPeak)) : null,
+)
 const daily = computed(() => data.value?.accounts?.daily ?? [])
 const monthly = computed(() => data.value?.accounts?.monthly ?? [])
 const dailyAverage = computed(() =>
@@ -52,12 +54,17 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
 })
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const local = computed(() => {
-  const hourly = new Map<string, { samples: number; goods: number; evils: number; neutrals: number; undeads: number }>()
+  const hourly = new Map<
+    string,
+    { samples: number; goods: number; evils: number; neutrals: number; undeads: number }
+  >()
   const weekly = new Map<string, { samples: number; total: number }>()
   for (const hour of hours.value) {
     const parts = formatter.formatToParts(new Date(hour.timestamp * 1000))
     const weekday = parts.find((part) => part.type === 'weekday')?.value ?? ''
-    const label = (parts.find((part) => part.type === 'hour')?.value ?? '') + ':' +
+    const label =
+      (parts.find((part) => part.type === 'hour')?.value ?? '') +
+      ':' +
       (parts.find((part) => part.type === 'minute')?.value ?? '')
     const item = hourly.get(label) ?? { samples: 0, goods: 0, evils: 0, neutrals: 0, undeads: 0 }
     item.samples += hour.samples
@@ -76,7 +83,9 @@ const local = computed(() => {
   const labels = [...hourly.keys()].sort()
   return { hourly, weekly, labels }
 })
-const heatMax = computed(() => Math.max(1, ...[...local.value.weekly.values()].map((cell) => cell.total / cell.samples)))
+const heatMax = computed(() =>
+  Math.max(1, ...[...local.value.weekly.values()].map((cell) => cell.total / cell.samples)),
+)
 
 function cellValue(day: string, label: string): number | null {
   const cell = local.value.weekly.get(day + ' ' + label)
@@ -96,31 +105,37 @@ const dailyChart = computed<ChartData<'line'>>(() => {
   const byDay = new Map(daily.value.map((row) => [row.period, row]))
   return {
     labels,
-    datasets: [{
-      label: 'Unique accounts with recorded mortal entry',
-      data: labels.map((label) => byDay.get(label)?.uniqueAccounts ?? null),
-      borderColor: chartTheme.series[0],
-      backgroundColor: chartTheme.series[0],
-      spanGaps: false,
-    }],
+    datasets: [
+      {
+        label: 'Unique accounts with recorded mortal entry',
+        data: labels.map((label) => byDay.get(label)?.uniqueAccounts ?? null),
+        borderColor: chartTheme.series[0],
+        backgroundColor: chartTheme.series[0],
+        spanGaps: false,
+      },
+    ],
   }
 })
 const monthlyChart = computed<ChartData<'bar'>>(() => ({
   labels: monthly.value.map((row) => row.period + (row.partial ? ' *' : '')),
-  datasets: [{
-    label: 'Unique accounts per UTC month',
-    data: monthly.value.map((row) => row.uniqueAccounts),
-    backgroundColor: chartTheme.series[1],
-  }],
+  datasets: [
+    {
+      label: 'Unique accounts per UTC month',
+      data: monthly.value.map((row) => row.uniqueAccounts),
+      backgroundColor: chartTheme.series[1],
+    },
+  ],
 }))
 const hourlyChart = computed<ChartData<'bar'>>(() => ({
   labels: local.value.labels,
-  datasets: ([
-    ['goods', 'Good', chartTheme.faction.good],
-    ['evils', 'Evil', chartTheme.faction.evil],
-    ['neutrals', 'Neutral', chartTheme.faction.neutral],
-    ['undeads', 'Undead', chartTheme.faction.undead],
-  ] as const).map(([key, label, color]) => ({
+  datasets: (
+    [
+      ['goods', 'Good', chartTheme.faction.good],
+      ['evils', 'Evil', chartTheme.faction.evil],
+      ['neutrals', 'Neutral', chartTheme.faction.neutral],
+      ['undeads', 'Undead', chartTheme.faction.undead],
+    ] as const
+  ).map(([key, label, color]) => ({
     label,
     backgroundColor: color,
     data: local.value.labels.map((hour) => {
