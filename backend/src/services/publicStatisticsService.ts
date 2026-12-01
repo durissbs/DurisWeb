@@ -192,7 +192,10 @@ function boundedHistory<T>(
   read: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const existing = reads.get(key);
-  if (existing && (existing.expiresAt === undefined || process.hrtime.bigint() < existing.expiresAt)) {
+  if (
+    existing &&
+    (existing.expiresAt === undefined || process.hrtime.bigint() < existing.expiresAt)
+  ) {
     return existing.result;
   }
   if (historicalPending >= MAX_HISTORICAL_PENDING) {
