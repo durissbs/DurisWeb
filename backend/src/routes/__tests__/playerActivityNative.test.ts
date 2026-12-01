@@ -49,6 +49,7 @@ suite('player activity on disposable MariaDB', () => {
       [cutoff - 3599, cutoff - 3500, cutoff, cutoff + 3600],
     );
     const logins: [number, number, string | null, number | null][] = [
+      [1, Date.parse('2026-09-28T18:00:00Z') / 1000, 'Earlier', 0],
       [1, cutoff - 2 * 86400 + 60, 'Alpha', 0],
       [1, cutoff - 86400 + 60, 'alpha', 0],
       [1, cutoff - 86400 + 120, 'ALPHA', 0],
@@ -97,13 +98,17 @@ suite('player activity on disposable MariaDB', () => {
     ]);
     expect(response.body.accounts).toEqual({
       daily: [
-        { period: '2026-10-15', uniqueAccounts: 1, partial: false },
+        { period: '2026-09-28', uniqueAccounts: 1, partial: true },
+        { period: '2026-10-15', uniqueAccounts: 1, partial: true },
         { period: '2026-10-16', uniqueAccounts: 2, partial: true },
       ],
-      monthly: [{ period: '2026-10', uniqueAccounts: 2, partial: true }],
+      monthly: [
+        { period: '2026-09', uniqueAccounts: 1, partial: true },
+        { period: '2026-10', uniqueAccounts: 2, partial: true },
+      ],
     });
     expect(JSON.stringify(response.body)).not.toMatch(
-      /Alpha|Beta|Staff|Hidden|Unknown|LogoutOnly/i,
+      /Alpha|Beta|Staff|Hidden|Unknown|LogoutOnly|Earlier/i,
     );
   });
 });
