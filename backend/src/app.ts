@@ -39,6 +39,7 @@ import kofiRoutes from './routes/kofi.js';
 import { AppError, apiNotFound, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { generateCsrfToken, verifyCsrfToken } from './middleware/csrf.js';
 import { fingerprintedFrontendAssets } from './middleware/frontendAssets.js';
+import { blockLegacyLoginExport } from './middleware/blockLegacyLoginExport.js';
 import { canonicalHost } from './middleware/canonicalHost.js';
 import { configureRequestBodyParsers } from './middleware/requestLimits.js';
 import { getPvPEventDetail } from './services/pvpService.js';
