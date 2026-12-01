@@ -87,9 +87,10 @@ const local = computed(() => {
   )
   const labels = new Set(hourly.keys())
   if (latest) {
-    const minute = formatter
-      .formatToParts(new Date(latest.timestamp * 1000))
-      .find((part) => part.type === 'minute')?.value ?? '00'
+    const minute =
+      formatter
+        .formatToParts(new Date(latest.timestamp * 1000))
+        .find((part) => part.type === 'minute')?.value ?? '00'
     for (let hour = 0; hour < 24; hour++) {
       labels.add(String(hour).padStart(2, '0') + ':' + minute)
     }
