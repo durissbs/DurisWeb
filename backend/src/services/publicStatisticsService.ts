@@ -462,7 +462,6 @@ export async function getAvailableDates(): Promise<string[]> {
   return dates;
 }
 
-
 export interface PlayerActivityHour {
   timestamp: number;
   samples: number;
@@ -666,9 +665,14 @@ async function readPlayerActivity(
       }
       const day = row.kind === 'day';
       if (!day && row.kind !== 'month') throw new Error('invalid account activity period');
-      const periodStart = Date.parse(day ? row.period + 'T00:00:00Z' : row.period + '-01T00:00:00Z') / 1000;
+      const periodStart =
+        Date.parse(day ? row.period + 'T00:00:00Z' : row.period + '-01T00:00:00Z') / 1000;
       const canonical = new Date(periodStart * 1000).toISOString().slice(0, day ? 10 : 7);
-      if (canonical !== row.period || periodStart < (day ? start : monthStart) || periodStart >= cutoff) {
+      if (
+        canonical !== row.period ||
+        periodStart < (day ? start : monthStart) ||
+        periodStart >= cutoff
+      ) {
         throw new Error('invalid account activity period boundary');
       }
       const bucket = {
@@ -676,7 +680,9 @@ async function readPlayerActivity(
         uniqueAccounts: count,
         partial:
           known < events ||
-          (!day && row.period === utcDate(cutoff - 1).slice(0, 7) && new Date(cutoff * 1000).getUTCDate() !== 1),
+          (!day &&
+            row.period === utcDate(cutoff - 1).slice(0, 7) &&
+            new Date(cutoff * 1000).getUTCDate() !== 1),
       };
       (day ? daily : monthly).push(bucket);
     }
