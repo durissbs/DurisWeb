@@ -79,9 +79,22 @@ const local = computed(() => {
     cell.total += hour.totalAverage * hour.samples
     weekly.set(key, cell)
   }
-  // Preserve historical offsets (including half-hour zones and DST).
-  const labels = [...hourly.keys()].sort()
-  return { hourly, weekly, labels }
+  // Preserve the normal 24-hour axis at the most recent observed offset.
+  // Additional historical shifted starts remain visible across DST changes.
+  const latest = hours.value.reduce<(typeof hours.value)[number] | undefined>(
+    (last, hour) => (!last || hour.timestamp > last.timestamp ? hour : last),
+    undefined,
+  )
+  const labels = new Set(hourly.keys())
+  if (latest) {
+    const minute = formatter
+      .formatToParts(new Date(latest.timestamp * 1000))
+      .find((part) => part.type === 'minute')?.value ?? '00'
+    for (let hour = 0; hour < 24; hour++) {
+      labels.add(String(hour).padStart(2, '0') + ':' + minute)
+    }
+  }
+  return { hourly, weekly, labels: [...labels].sort() }
 })
 const heatMax = computed(() =>
   Math.max(1, ...[...local.value.weekly.values()].map((cell) => cell.total / cell.samples)),
@@ -198,12 +211,12 @@ const barOptions: ChartOptions<'bar'> = {
         <div class="border border-border bg-card p-4">
           <p class="index-label">Latest recorded month</p>
           <p class="font-display text-4xl">{{ latestMonth?.uniqueAccounts ?? '—' }}</p>
-          <p class="text-sm text-muted-foreground">{{ latestMonth?.period ?? 'No account history' }}{{ latestMonth?.partial ? ' (partial)' : '' }} · unique accounts</p>
+          <p class="text-sm text-muted-foreground">{{ latestMonth?.period ?? 'No account history' }}{{ latestMonth?.partial ? ' (coverage unverified)' : '' }} · unique accounts</p>
         </div>
         <div class="border border-border bg-card p-4">
-          <p class="index-label">Average daily unique accounts</p>
+          <p class="index-label">Mean recorded accounts per observed day</p>
           <p class="font-display text-4xl">{{ dailyAverage?.toFixed(1) ?? '—' }}</p>
-          <p class="text-sm text-muted-foreground">{{ daily.length }} days with recorded identities</p>
+          <p class="text-sm text-muted-foreground">{{ daily.length }} of {{ data.days }} days with recorded identities (coverage unverified)</p>
         </div>
         <div class="border border-border bg-card p-4">
           <p class="index-label">Peak concurrent players</p>
@@ -218,8 +231,8 @@ const barOptions: ChartOptions<'bar'> = {
         <h2 class="text-3xl">Unique accounts</h2>
         <p class="text-sm text-muted-foreground">
           Counts distinct accounts entering the game as mortals, not characters or sessions.
-          Historical identity is not inferred; counts cover retained records only. Gaps are not zero.
-          * denotes a partial month or incomplete identity snapshots. Long-running sessions without a new entry are not counted again.
+          Counts are lower bounds from retained records, not verified totals. Gaps are unknown, not zero.
+          * denotes unverified coverage, including partial months. The mean excludes unknown days; it is not a full-window daily average. Long-running sessions without a new entry are not counted again.
         </p>
         <p v-if="!data.accounts" role="status">Account history is temporarily unavailable.</p>
         <p v-else-if="!daily.length && !monthly.length" role="status">No published account history yet.</p>
@@ -230,7 +243,7 @@ const barOptions: ChartOptions<'bar'> = {
             <div v-else class="h-64"><Line :data="dailyChart" :options="lineOptions" role="img" aria-label="Daily unique accounts" /></div>
             <details v-if="daily.length" class="mt-2 text-sm">
               <summary>Daily values</summary>
-              <p v-for="row in daily" :key="row.period">{{ row.period }}: {{ row.uniqueAccounts }}{{ row.partial ? ' (partial)' : '' }}</p>
+              <p v-for="row in daily" :key="row.period">{{ row.period }}: {{ row.uniqueAccounts }}{{ row.partial ? ' (coverage unverified)' : '' }}</p>
             </details>
           </div>
           <div class="border border-border bg-card p-4 min-w-0">
@@ -239,7 +252,7 @@ const barOptions: ChartOptions<'bar'> = {
             <div v-else class="h-64"><Bar :data="monthlyChart" :options="barOptions" role="img" aria-label="Monthly unique accounts" /></div>
             <details v-if="monthly.length" class="mt-2 text-sm">
               <summary>Monthly values</summary>
-              <p v-for="row in monthly" :key="row.period">{{ row.period }}: {{ row.uniqueAccounts }}{{ row.partial ? ' (partial)' : '' }}</p>
+              <p v-for="row in monthly" :key="row.period">{{ row.period }}: {{ row.uniqueAccounts }}{{ row.partial ? ' (coverage unverified)' : '' }}</p>
             </details>
           </div>
         </div>
