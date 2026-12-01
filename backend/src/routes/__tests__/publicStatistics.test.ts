@@ -10,7 +10,9 @@ const destroy = jest.fn();
 const getConnection = jest.fn<() => Promise<unknown>>();
 jest.unstable_mockModule('../../db/connection.js', () => ({ mudPool: { query, getConnection } }));
 jest.unstable_mockModule('../../db/redis.js', () => ({ getCache, setCache }));
-jest.unstable_mockModule('../../utils/logger.js', () => ({ default: { error: jest.fn(), warn: jest.fn() } }));
+jest.unstable_mockModule('../../utils/logger.js', () => ({
+  default: { error: jest.fn(), warn: jest.fn() },
+}));
 
 let app: express.Express;
 beforeEach(async () => {
@@ -449,7 +451,6 @@ describe('public faction overlap', () => {
   });
 });
 
-
 describe('public player activity', () => {
   const cutoff = 1792195200;
   const hour = {
@@ -465,35 +466,55 @@ describe('public player activity', () => {
   };
 
   it('bounds both sources by the complete-day cutoff and returns only aggregates', async () => {
-    query.mockResolvedValueOnce([[hour]]).mockResolvedValueOnce([[
-      { kind: 'day', period: '2026-10-16', accounts: 2, known: 4, events: 5 },
-      { kind: 'month', period: '2026-10', accounts: 3, known: 8, events: 9 },
-      { kind: 'month', period: '2026-09', accounts: 0, known: 0, events: 2 },
-    ]]);
+    query.mockResolvedValueOnce([[hour]]).mockResolvedValueOnce([
+      [
+        { kind: 'day', period: '2026-10-16', accounts: 2, known: 4, events: 5 },
+        { kind: 'month', period: '2026-10', accounts: 3, known: 8, events: 9 },
+        { kind: 'month', period: '2026-09', accounts: 0, known: 0, events: 2 },
+      ],
+    ]);
     const response = await request(app).get('/statistics/player-activity?days=30');
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
-    expect(query).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      values: [cutoff - 30 * 86400, cutoff],
-      sql: expect.stringContaining('MAX(goods_count + evils_count'),
-    }));
-    expect(query).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      values: [cutoff - 30 * 86400, cutoff, Date.UTC(2026, 4, 1) / 1000, cutoff],
-      sql: expect.stringContaining("COUNT(DISTINCT CASE WHEN is_staff = 0 THEN LOWER(NULLIF(account_name, '')) END)"),
-    }));
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        values: [cutoff - 30 * 86400, cutoff],
+        sql: expect.stringContaining('MAX(goods_count + evils_count'),
+      }),
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        values: [cutoff - 30 * 86400, cutoff, Date.UTC(2026, 4, 1) / 1000, cutoff],
+        sql: expect.stringContaining(
+          "COUNT(DISTINCT CASE WHEN is_staff = 0 THEN LOWER(NULLIF(account_name, '')) END)",
+        ),
+      }),
+    );
     expect(response.body).toEqual({
       days: 30,
       publishedBefore: '2026-10-17T00:00:00.000Z',
-      hours: [{
-        timestamp: cutoff - 3600, samples: 4, totalPeak: 12, totalAverage: 8.5,
-        goodsAverage: 4, evilsAverage: 3, neutralsAverage: 1, undeadsAverage: 0.5,
-      }],
+      hours: [
+        {
+          timestamp: cutoff - 3600,
+          samples: 4,
+          totalPeak: 12,
+          totalAverage: 8.5,
+          goodsAverage: 4,
+          evilsAverage: 3,
+          neutralsAverage: 1,
+          undeadsAverage: 0.5,
+        },
+      ],
       accounts: {
         daily: [{ period: '2026-10-16', uniqueAccounts: 2, partial: true }],
         monthly: [{ period: '2026-10', uniqueAccounts: 3, partial: true }],
       },
     });
-    expect((await request(app).get('/statistics/player-activity?days=30')).body).toEqual(response.body);
+    expect((await request(app).get('/statistics/player-activity?days=30')).body).toEqual(
+      response.body,
+    );
     expect(query).toHaveBeenCalledTimes(2);
   });
 
