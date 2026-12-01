@@ -174,41 +174,106 @@ export interface FactionActivityPoint {
   undeads: number;
 }
 
+// Limit legacy requests across all dates, including historical dates outside
+// the UI's date picker. An aborted read keeps its slot until its I/O settles.
+interface HistoricalRead<T> {
+  result: Promise<T>;
+  expiresAt?: bigint;
+}
+const dailyReads = new Map<number, HistoricalRead<FactionActivityPoint[]>>();
+const dateListReads = new Map<number, HistoricalRead<string[]>>();
+let historicalPending = 0;
+const MAX_HISTORICAL_PENDING = 2;
+const MAX_HISTORICAL_ENTRIES = 32;
+
+function boundedHistory<T>(
+  reads: Map<number, HistoricalRead<T>>,
+  key: number,
+  read: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const existing = reads.get(key);
+  if (existing && (existing.expiresAt === undefined || process.hrtime.bigint() < existing.expiresAt)) {
+    return existing.result;
+  }
+  if (historicalPending >= MAX_HISTORICAL_PENDING) {
+    throw new PublicStatisticsUnavailableError();
+  }
+  reads.delete(key);
+  if (reads.size >= MAX_HISTORICAL_ENTRIES) {
+    for (const [oldKey, entry] of reads) {
+      if (entry.expiresAt !== undefined) {
+        reads.delete(oldKey);
+        break;
+      }
+    }
+  }
+  historicalPending++;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  const work = read(controller.signal);
+  const result = Promise.race([
+    work,
+    new Promise<T>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        const error = new PublicStatisticsUnavailableError();
+        controller.abort(error);
+        reject(error);
+      }, 4000);
+      timer.unref();
+    }),
+  ]);
+  const entry: HistoricalRead<T> = { result };
+  reads.set(key, entry);
+  const settle = (seconds: number) => {
+    clearTimeout(timer);
+    historicalPending--;
+    entry.expiresAt = process.hrtime.bigint() + BigInt(seconds) * 1_000_000_000n;
+  };
+  void work.then(
+    () => settle(CACHE_TTL),
+    () => settle(60),
+  );
+  return result;
+}
+
 /** Read recorded faction samples for one eligible UTC day. */
 export async function getFactionActivity(date: string): Promise<FactionActivityPoint[]> {
   const start = Date.parse(`${date}T00:00:00Z`) / 1000;
-  // Enforce the publication boundary before reading cache as well as SQL.
   const cutoff = publicationCutoff();
   if (!Number.isFinite(start) || cutoff === null || start >= cutoff) return [];
 
-  const cacheKey = `${CACHE_KEY_PREFIX}faction_activity:${date}`;
-  const cached = await getCache<FactionActivityPoint[]>(cacheKey);
-  assertPublicationEligible(start + DAY_SECONDS);
-  if (cached) return cached;
+  const data = await boundedHistory(dailyReads, start, async (signal) => {
+    // Retain compatibility for older dates, without allowing arbitrary dates
+    // to allocate Redis keys. Recent dates share the existing cache.
+    const useRedis = start >= cutoff - 30 * DAY_SECONDS;
+    const cacheKey = `${CACHE_KEY_PREFIX}faction_activity:${date}`;
+    const cached = useRedis ? await getCache<FactionActivityPoint[]>(cacheKey) : null;
+    signal.throwIfAborted();
+    assertPublicationEligible(start + DAY_SECONDS);
+    if (cached) return cached;
 
-  const [rows] = await mudPool.query<RowDataPacket[]>(
-    `SELECT
-       date as timestamp,
-       goods_count as goods,
-       evils_count as evils,
-       undeads_count as undeads,
-       COALESCE(illithids_count, 0) as neutrals
-     FROM statistics
-     WHERE date >= ? AND date < ?
-     ORDER BY date ASC`,
-    [start, start + DAY_SECONDS],
-  );
-
-  const data: FactionActivityPoint[] = rows.map((row) => ({
-    timestamp: row.timestamp,
-    goods: row.goods ?? 0,
-    evils: row.evils ?? 0,
-    neutrals: row.neutrals ?? 0,
-    undeads: row.undeads ?? 0,
-  }));
-
-  assertPublicationEligible(start + DAY_SECONDS);
-  await setCache(cacheKey, data, CACHE_TTL);
+    const rows = await activityQuery(
+      `/*M!100100 SET STATEMENT max_statement_time=2 FOR */
+       SELECT /*+ MAX_EXECUTION_TIME(2000) */
+         date as timestamp, goods_count as goods, evils_count as evils,
+         undeads_count as undeads, COALESCE(illithids_count, 0) as neutrals
+       FROM statistics WHERE date >= ? AND date < ? ORDER BY date ASC`,
+      [start, start + DAY_SECONDS],
+      signal,
+    );
+    const points: FactionActivityPoint[] = rows.map((row) => ({
+      timestamp: row.timestamp,
+      goods: row.goods ?? 0,
+      evils: row.evils ?? 0,
+      neutrals: row.neutrals ?? 0,
+      undeads: row.undeads ?? 0,
+    }));
+    assertPublicationEligible(start + DAY_SECONDS);
+    if (useRedis && points.length) await setCache(cacheKey, points, CACHE_TTL);
+    signal.throwIfAborted();
+    assertPublicationEligible(start + DAY_SECONDS);
+    return points;
+  });
   assertPublicationEligible(start + DAY_SECONDS);
   return data;
 }
@@ -437,27 +502,29 @@ async function readFactionOverlap(
 export async function getAvailableDates(): Promise<string[]> {
   const cutoff = publicationCutoff();
   if (cutoff === null) return [];
-  // A new UTC day must not reuse yesterday's list across the release boundary.
-  const cacheKey = `${CACHE_KEY_PREFIX}available_dates:${cutoff}`;
-  const cached = await getCache<string[]>(cacheKey);
-  assertPublicationEligible(cutoff);
-  if (cached) return cached;
+  const dates = await boundedHistory(dateListReads, cutoff, async (signal) => {
+    const cacheKey = `${CACHE_KEY_PREFIX}available_dates:${cutoff}`;
+    const cached = await getCache<string[]>(cacheKey);
+    signal.throwIfAborted();
+    assertPublicationEligible(cutoff);
+    if (cached) return cached;
 
-  // Epoch arithmetic avoids database/session timezone-dependent calendar dates.
-  const [rows] = await mudPool.query<RowDataPacket[]>(
-    `SELECT DISTINCT FLOOR(date / 86400) as utc_day
-     FROM statistics
-     WHERE date < ?
-     ORDER BY utc_day DESC
-     LIMIT 30`,
-    [cutoff],
-  );
-
-  const dates = rows.map((row) =>
-    new Date(Number(row.utc_day) * DAY_SECONDS * 1000).toISOString().slice(0, 10),
-  );
-  assertPublicationEligible(cutoff);
-  await setCache(cacheKey, dates, CACHE_TTL);
+    const rows = await activityQuery(
+      `/*M!100100 SET STATEMENT max_statement_time=2 FOR */
+       SELECT /*+ MAX_EXECUTION_TIME(2000) */ DISTINCT FLOOR(date / 86400) as utc_day
+       FROM statistics WHERE date < ? ORDER BY utc_day DESC LIMIT 30`,
+      [cutoff],
+      signal,
+    );
+    const result = rows.map((row) =>
+      new Date(Number(row.utc_day) * DAY_SECONDS * 1000).toISOString().slice(0, 10),
+    );
+    assertPublicationEligible(cutoff);
+    await setCache(cacheKey, result, CACHE_TTL);
+    signal.throwIfAborted();
+    assertPublicationEligible(cutoff);
+    return result;
+  });
   assertPublicationEligible(cutoff);
   return dates;
 }
@@ -678,11 +745,10 @@ async function readPlayerActivity(
       const bucket = {
         period: row.period,
         uniqueAccounts: count,
-        partial:
-          known < events ||
-          (!day &&
-            row.period === utcDate(cutoff - 1).slice(0, 7) &&
-            new Date(cutoff * 1000).getUTCDate() !== 1),
+        // An audit row proves an entry, not that the entire period was
+        // retained or that the writer was active throughout. No authoritative
+        // continuity/retention marker exists in the current MUD contract.
+        partial: true,
       };
       (day ? daily : monthly).push(bucket);
     }
