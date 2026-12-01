@@ -63,7 +63,7 @@ jobs:
             -e 's/^CACHE_REDIS_PORT=.*/CACHE_REDIS_PORT=23479/' \
             backend/.env.test
       - name: Test public statistics routes
-        run: pnpm --dir backend test --runInBand --runTestsByPath src/routes/__tests__/publicStatistics.test.ts
+        run: pnpm --dir backend test --runInBand --runTestsByPath src/routes/__tests__/publicStatistics.test.ts src/middleware/__tests__/blockLegacyLoginExport.test.ts
       - name: Verify real MariaDB aggregates
         env:
           TEST_PLAYER_ACTIVITY_DB_PORT: '23436'
