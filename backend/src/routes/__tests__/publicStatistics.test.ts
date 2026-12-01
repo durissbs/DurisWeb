@@ -38,7 +38,10 @@ describe('public faction activity', () => {
     expect(dates.status).toBe(200);
     expect(dates.body.dates).toEqual(['2026-10-16', '2026-10-15']);
     expect(query).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sql: expect.stringContaining('WHERE date < ?'), values: [1792195200] }),
+      expect.objectContaining({
+        sql: expect.stringContaining('WHERE date < ?'),
+        values: [1792195200],
+      }),
     );
     expect(query.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({ sql: expect.not.stringContaining('FROM_UNIXTIME') }),
@@ -81,7 +84,9 @@ describe('public faction activity', () => {
     expect(getCache.mock.calls[1]?.[0]).not.toBe(oldKey);
     expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ values: [1792281600] }));
     await request(app).get('/statistics/faction-activity?date=2026-10-17');
-    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ values: [1792195200, 1792281600] }));
+    expect(query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ values: [1792195200, 1792281600] }),
+    );
   });
 
   it.each(['2026-02-30', '2026-13-01', '2026-1-01', 'invalid', '2026-10-16&date=2026-10-15'])(
@@ -133,9 +138,7 @@ describe('bounded historical reads', () => {
     const first = getFactionActivity('2001-01-01');
     const duplicate = getFactionActivity('2001-01-01');
     const second = getAvailableDates();
-    const failures = [first, duplicate, second].map((pending) =>
-      expect(pending).rejects.toThrow(),
-    );
+    const failures = [first, duplicate, second].map((pending) => expect(pending).rejects.toThrow());
     await Promise.resolve();
     await Promise.resolve();
     await expect(getFactionActivity('2002-01-01')).rejects.toThrow();
@@ -151,7 +154,9 @@ describe('bounded historical reads', () => {
     for (let i = 0; i < 60; i++) {
       expect((await request(app).get('/statistics/available-dates')).status).toBe(200);
     }
-    expect((await request(app).get('/statistics/faction-activity?date=2000-01-01')).status).toBe(429);
+    expect((await request(app).get('/statistics/faction-activity?date=2000-01-01')).status).toBe(
+      429,
+    );
     expect(query).toHaveBeenCalledTimes(1);
   });
 });
@@ -292,7 +297,9 @@ describe('public faction overlap', () => {
     expect((await request(app).get('/statistics/faction-activity?date=2026-10-17')).status).toBe(
       200,
     );
-    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ values: [cutoff, cutoff + 86400] }));
+    expect(query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ values: [cutoff, cutoff + 86400] }),
+    );
     query.mockClear();
     expect(
       (await request(app).get('/statistics/faction-activity?date=2026-10-18')).body.data,
