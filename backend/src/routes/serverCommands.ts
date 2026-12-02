@@ -29,14 +29,14 @@ const UNAVAILABLE = { error: 'The server command log is not available' };
 const DEFAULT_PAGE_ENTRIES = 200;
 
 /** An optional query string of at most `max` characters; anything else is refused. */
-function optionalText(value: unknown, name: string, max: number): string | undefined {
+export function optionalText(value: unknown, name: string, max: number): string | undefined {
   if (value === undefined || value === '') return undefined;
   if (typeof value !== 'string' || value.length > max)
     throw new AppError(`${name} must be text of at most ${max} characters`, 400);
   return value;
 }
 
-function optionalInteger(value: unknown, name: string, min: number, max: number) {
+export function optionalInteger(value: unknown, name: string, min: number, max: number) {
   if (value === undefined || value === '') return undefined;
   const number = typeof value === 'string' && /^\d{1,16}$/.test(value) ? Number(value) : NaN;
   if (!Number.isSafeInteger(number) || number < min || number > max)
@@ -51,10 +51,10 @@ function parseQuery(query: Request['query']): ServerCommandQuery {
   return {
     before: optionalInteger(query.before, 'before', 1, Number.MAX_SAFE_INTEGER),
     limit: optionalInteger(query.limit, 'limit', 1, MAX_PAGE_ENTRIES) ?? DEFAULT_PAGE_ENTRIES,
-    text: optionalText(query.q, 'q', 200),
-    account: optionalText(query.account, 'account', 100),
-    key: optionalText(query.key, 'key', 100),
+    who: optionalText(query.who, 'who', 100),
     kind,
+    category: optionalText(query.category, 'category', 40),
+    flag: optionalText(query.flag, 'flag', 40),
   };
 }
 
@@ -78,8 +78,8 @@ router.get('/', async (_req: Request, res: Response) => {
 });
 
 /**
- * GET /api/public/server-commands/:date?before=&limit=&q=&account=&key=&kind=
- * One page of a UTC day's matching commands, newest first, with the hash chain check.
+ * GET /api/public/server-commands/:date?before=&limit=&who=&kind=&category=&flag=
+ * One page of a UTC day's matching command summaries, newest first, with the hash chain check.
  */
 router.get('/:date', async (req: Request, res: Response) => {
   res.set('Cache-Control', 'no-store');

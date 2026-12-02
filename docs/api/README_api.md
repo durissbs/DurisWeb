@@ -97,7 +97,8 @@ the default page size is 50, with limit 1–100 and pages capped at 10,000.
 | `/api/push` | `routes/push.ts` | VAPID key and authenticated subscriptions |
 | `/api/changelog` | `features/changelog/routes.ts` | Changelog reads and permissioned management |
 | `/api/public/statistics` | `routes/publicStatistics.ts` | Public faction activity, date, and overlap statistics |
-| `/api/public/server-commands` | `routes/serverCommands.ts` | Public log of the commands run on the server |
+| `/api/public/server-commands` | `routes/serverCommands.ts` | Public summaries of the commands run on the server |
+| `/api/public/staff-actions` | `routes/staffActions.ts` | Public log of what staff do in the game, after a delay |
 | `/api/named-sets` | `features/namedSets/routes.ts` | Public named-set spell report (the in-game `namedreport`) |
 | `/api/hooks` | `routes/hooks.ts` | Permissioned hook state, website toggle, and reconciliation |
 
@@ -690,9 +691,11 @@ misses share one read. The page is `/named-sets`.
 
 ### Public server command log
 
-The `/server-commands` page publishes every command run on the production
-server's shell, so players can see what staff and agents do there. DurisMUD
-records and writes it (`scripts/command_audit.py`, described in DurisMUD
+The `/server-commands` page has two tabs. **Server shell** publishes a summary
+of every command run on the production server's shell, so players can see
+when staff and agents work on the machine and what kind of work it is,
+without the log being a map of the server. DurisMUD records and writes it
+(`scripts/command_audit.py`, described in DurisMUD
 `docs/operations/SERVER_COMMAND_AUDIT.md`); the website only reads the day
 files in `SERVER_COMMAND_LOG_DIR` and has no database table or write path.
 
@@ -701,18 +704,19 @@ have a file, newest first, and the newest entry's `{ seq, hash, time }` (the
 chain head, shown on the page so visitors can record it), or null.
 
 `GET /api/public/server-commands/YYYY-MM-DD` returns one page of the day:
-`{ date, entries, total, matched, nextBefore, accounts, keys, chain }`.
-`entries` are the matching entries newest first, each with `seq`, `time`,
-`kind` (`login`, `command` or `notice`), `account`, `key`, `user`, `cwd`,
-`command`, `session`, `prev` and `hash`. Query parameters, all optional:
-`before` (only entries with a lower `seq`; pass the previous page's
-`nextBefore`), `limit` (1–500, default 200), `q` (case-insensitive text in the
-command or working directory, at most 200 characters), `account`, `key` and
-`kind`. Filters apply to the whole day on the server, so every entry stays
-reachable however many follow it. `total` counts the day's entries, `matched`
-those matching, and `accounts`/`keys` list the day's values for the filter
-menus. Secrets are already replaced with `[secret:<tag>]` before the file is
-written.
+`{ date, entries, total, matched, nextBefore, whos, chain }`. Each entry has
+`v` (2), `seq`, `time`, `kind` (`login`, `command` or `notice`), `who` (the SSH
+key's public name), `as_root`, `categories`, `flags`, `tables` (database
+tables written), `note` (a notice's text), `commit` (SHA-256 of the private
+full entry, for auditors), `session`, `prev` and `hash`. The command text,
+working directory and account names are never published. Query parameters,
+all optional: `before` (only entries with a lower `seq`; pass the previous
+page's `nextBefore`), `limit` (1–500, default 200), `who`, `kind`, `category`
+and `flag`. Filters apply to the whole day on the server. `total` counts the
+day's entries, `matched` those matching, and `whos` lists the day's key names
+for the filter menu. Lines in the older format, with a `command` field, are
+not entries and are never returned; the DurisMUD publisher moves those files
+out of the public directory.
 
 `chain` reports the hash check: `intact` is true when every entry's `hash` is
 the SHA-256 of its canonical JSON (sorted keys, no spaces, `hash` left out),
@@ -725,15 +729,41 @@ entry may start the chain (`prev` all zeros) or point to a day deleted by the
 31-day retention, which is accepted only for a day at least 30 days old;
 otherwise `reason` is `earlier-days-missing`.
 
-Files are read as streams and verified once: each day is cached by inode,
-size and mtime (three days at a time), today's growing file is verified from
-where the last read stopped, and concurrent requests share one read. A line
-still being written is read once it is complete. An invalid calendar date or
-query parameter returns 400 and a day without a file 404. When
-`SERVER_COMMAND_LOG_DIR` is unset both routes return 503. Responses are not
-cached (`Cache-Control: no-store`); the page refreshes the newest day every 30
-seconds and follows a new UTC day while it is open. Both routes allow 60
-requests per minute per client.
+Files are read as streams and verified once (`services/hashChainLog.ts`, shared
+with the staff action log): each day is cached by inode, size and mtime (six
+days at a time), today's growing file is verified from where the last read
+stopped, and concurrent requests share one read. A line still being written is
+read once it is complete. An invalid calendar date or query parameter returns
+400 and a day without a file 404. When `SERVER_COMMAND_LOG_DIR` is unset both
+routes return 503. Responses are not cached (`Cache-Control: no-store`); the
+page refreshes the newest day every 30 seconds and follows a new UTC day while
+it is open. Both routes allow 60 requests per minute per client.
+
+### Public staff action log
+
+The **Staff actions in the game** tab shows what staff do in the game, as the
+game writes it to `logs/staff-actions/YYYY-MM-DD.jsonl` (DurisMUD
+`docs/operations/STAFF_ACTION_LOG.md`), read from `STAFF_ACTION_LOG_DIR`.
+Entries are published only once they are `STAFF_ACTION_DELAY_HOURS` old (6, 24
+or 72; default 24), so the log cannot show in real time who is online or being
+looked at; newer entries are left out of every list, count and the chain head,
+though they still count for the chain check.
+
+`GET /api/public/staff-actions` returns `{ days, head, delayHours }`: the UTC
+dates with published entries, newest first, the newest published entry's
+`{ seq, hash, time }` or null, and the delay.
+
+`GET /api/public/staff-actions/YYYY-MM-DD` returns
+`{ date, entries, total, matched, nextBefore, staff, chain }`. Each entry has
+`v` (1), `seq`, `time`, `staff`, `command`, `category` (`lookup`, `watch`,
+`change`, `move`, `admin` or `other`), `target` (the player acted on, or
+empty), `args` (shown only for categories whose arguments are public), `reason`
+(given when watching a player), `prev` and `hash`. Query parameters, all
+optional: `before`, `limit` (1–500, default 200), `staff`, `target` (a
+character name, case-insensitive) and `category`. A day still inside the delay
+returns 404. The chain check is the same as above, with a 90-day retention.
+When `STAFF_ACTION_LOG_DIR` is unset both routes return 503. Both routes allow
+60 requests per minute per client and are not cached.
 
 ### Public faction overlap
 

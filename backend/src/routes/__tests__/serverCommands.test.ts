@@ -55,25 +55,25 @@ describe('public server command routes', () => {
     expect(readServerCommandDay).toHaveBeenCalledWith('/var/audit-log', '2026-11-30', {
       before: undefined,
       limit: 200,
-      text: undefined,
-      account: undefined,
-      key: undefined,
+      who: undefined,
       kind: undefined,
+      category: undefined,
+      flag: undefined,
     });
   });
 
   it('passes paging and filters through', async () => {
     readServerCommandDay.mockResolvedValue({});
     await request(app).get(
-      '/api/public/server-commands/2026-11-30?before=120&limit=50&q=git%20pull&account=adamr&key=aibot&kind=command',
+      '/api/public/server-commands/2026-11-30?before=120&limit=50&who=adamr&kind=command&category=inspect&flag=database-write',
     );
     expect(readServerCommandDay).toHaveBeenCalledWith('/var/audit-log', '2026-11-30', {
       before: 120,
       limit: 50,
-      text: 'git pull',
-      account: 'adamr',
-      key: 'aibot',
+      who: 'adamr',
       kind: 'command',
+      category: 'inspect',
+      flag: 'database-write',
     });
   });
 
@@ -83,8 +83,9 @@ describe('public server command routes', () => {
     'before=-1',
     'before=1.5',
     'kind=everything',
-    `q=${'x'.repeat(201)}`,
-    'account=a&account=b',
+    `who=${'x'.repeat(101)}`,
+    'who=a&who=b',
+    `flag=${'x'.repeat(41)}`,
   ])('rejects %s', async (query) => {
     const response = await request(app).get(`/api/public/server-commands/2026-11-30?${query}`);
     expect(response.status).toBe(400);

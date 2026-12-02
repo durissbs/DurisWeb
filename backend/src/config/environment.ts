@@ -81,6 +81,10 @@ export interface BackendConfiguration {
   backupDirectory: string;
   /** Day files of the public server command log; unset hides the log. */
   serverCommandLogDirectory?: string;
+  /** Day files of the game's public staff action log; unset hides it. */
+  staffActionLogDirectory?: string;
+  /** Hours before a staff action is shown publicly. */
+  staffActionDelayHours: 6 | 24 | 72;
   siteUrl: string;
   jwtSecret: string;
   logLevel: 'error' | 'warn' | 'info' | 'http' | 'verbose' | 'debug' | 'silly';
@@ -586,6 +590,10 @@ export function parseBackendEnvironment(source: EnvironmentSource): BackendConfi
       }
     : undefined;
 
+  const staffActionDelay = source.STAFF_ACTION_DELAY_HOURS ?? '24';
+  if (!['6', '24', '72'].includes(staffActionDelay)) {
+    issues.push('STAFF_ACTION_DELAY_HOURS must be 6, 24 or 72');
+  }
   const populationDelay = source.PUBLIC_POPULATION_DELAY_HOURS ?? '6';
   if (populationDelay !== '3' && populationDelay !== '6') {
     issues.push('PUBLIC_POPULATION_DELAY_HOURS must be 3 or 6');
@@ -623,6 +631,8 @@ export function parseBackendEnvironment(source: EnvironmentSource): BackendConfi
     publicPopulationDelayHours: populationDelay === '3' ? 3 : 6,
     backupDirectory: requiredAbsolutePath(source, 'BACKUP_DIR', issues),
     serverCommandLogDirectory: optionalAbsolutePath(source, 'SERVER_COMMAND_LOG_DIR', issues),
+    staffActionLogDirectory: optionalAbsolutePath(source, 'STAFF_ACTION_LOG_DIR', issues),
+    staffActionDelayHours: staffActionDelay === '6' ? 6 : staffActionDelay === '72' ? 72 : 24,
     siteUrl: requiredUrl(source, 'SITE_URL', ['http:', 'https:'], issues).replace(/\/$/, ''),
     jwtSecret: requiredString(source, 'JWT_SECRET', issues, 32),
     logLevel: requiredEnum(

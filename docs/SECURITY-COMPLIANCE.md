@@ -118,7 +118,8 @@ dependency-security guarantee.
 | 3 | Flatfiles and connection log | MUD -> web | Trusted filesystem under `MUD_DIR` | Canonical containment, bounded strict parsing, per-hook health; still unauthenticated by construction |
 | 4 | Process control | Web -> MUD host | Admin permissions and constrained command construction | Existing permission/rate-limit contracts retained |
 | 5 | Interactive terminal | Web -> host | Admin permission plus live per-session authorization | Always-on recovery path; bubblewrap deliberately shares network and PID namespace |
-| 6 | Server command log files | MUD host -> web | Trusted filesystem at `SERVER_COMMAND_LOG_DIR`, read-only | Streamed strict line parsing (64 KB per line), SHA-256, seq and retention-aware chain check; written only by the `duris-audit` system user; shown publicly at `/server-commands`; unset path answers 503 |
+| 6 | Server command log files | MUD host -> web | Trusted filesystem at `SERVER_COMMAND_LOG_DIR`, read-only | Streamed strict line parsing (64 KB per line), SHA-256, seq and retention-aware chain check; written only by the `duris-audit` system user; summaries only (no command text, paths or accounts); shown publicly at `/server-commands`; unset path answers 503 |
+| 7 | Staff action log files | MUD -> web | Trusted filesystem at `STAFF_ACTION_LOG_DIR`, read-only | Same parsing and chain check; written by the game; published only after `STAFF_ACTION_DELAY_HOURS`; unset path answers 503 |
 
 ### Hook-Control Guarantees
 
@@ -217,7 +218,8 @@ an engineering input; the proposed periods and public wording are unapproved.
 | Forum content, reactions, votes, mentions | `frontend`/`backend`; `forum_*` | Community features | Poll vote history retains attributable records |
 | Donor name, email, amount, message | `backend`; `donations` | Donation fulfillment and account linkage | Financial/identity data; no documented retention |
 | Bans, moderation, and admin actions | `backend`; moderation/audit tables | Safety and accountability | No documented retention |
-| Server shell commands, account and SSH key names, working directories | DurisMUD host files read by `backend`; public `/server-commands` | Public accountability for access to the game server | Published by design; deleted after 31 days by the DurisMUD publisher; secrets replaced with keyed-hash tags; no IP addresses |
+| Server shell command summaries: SSH key names, times, kinds of command, database tables written | DurisMUD host files read by `backend`; public `/server-commands` | Public accountability for access to the game server | Published by design; deleted after 31 days by the DurisMUD publisher; command text, working directories, account names and IP addresses are kept privately by the publisher (90 days) and never published |
+| Staff actions in the game: staff and player character names, commands, public arguments, watch reasons | Game files read by `backend`; public `/server-commands` | Public accountability for staff powers in the game | Published by design after a 6-72 hour delay; deleted after 90 days by the game; lookups never include what was found; e-mail and IP addresses in arguments hidden |
 | Hook-control journal | `backend`; reserved `web_settings` receipts and identified audit rows | Recoverable staff accountability; actor/hook/old/new/UTC UUID only, no IP | Pending/invalid events retained; delivered policy/subject holds remain P6; source deployment unverified |
 | Suspicion score and evidence | `backend`; `suspicious_accounts.evidence` | Multi-account detection | Automated profiling; no appeal/erasure path found |
 | Push subscription endpoints | `frontend`/`backend`; push service storage | Browser notifications | Revocation exists at browser level; policy not documented |

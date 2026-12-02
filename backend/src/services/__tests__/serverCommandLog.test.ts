@@ -14,14 +14,14 @@ import {
 } from '../serverCommandLog.js';
 
 // Written by DurisMUD's scripts/command_audit.py, so these hashes prove the two
-// sides compute the same canonical JSON (non-ASCII text, newline, tab, quotes).
+// sides compute the same canonical JSON (non-ASCII text, tab, quotes, lists, booleans).
 const DAY_ONE = [
-  '{"seq": 1, "time": "2025-11-30T00:00:10Z", "kind": "login", "account": "durissbs", "key": "aibot", "user": "", "cwd": "", "command": "", "session": 7, "prev": "0000000000000000000000000000000000000000000000000000000000000000", "hash": "e43f8435e66f9af19a375198b1b04fe5f0bc4cca5ee2ab8b4073710b1f6917a0"}',
-  '{"seq": 2, "time": "2025-11-30T00:00:20Z", "kind": "command", "account": "durissbs", "key": "aibot", "user": "durissbs", "cwd": "/home/durissbs", "command": "cat > notes <<EOF\\nhéllo\\t\\"quoted\\" \\\\ back\\nEOF", "session": 7, "prev": "e43f8435e66f9af19a375198b1b04fe5f0bc4cca5ee2ab8b4073710b1f6917a0", "hash": "a84cab4bcb4e203c83362602f11ea3a642eb01b46d28a57a4f4eef0e2cee93d3"}',
+  '{"v": 2, "seq": 1, "time": "2025-11-30T00:00:10Z", "kind": "login", "who": "Claude AI agent (aibot) · SHA256:3HMFvCvY", "as_root": false, "categories": [], "flags": [], "tables": [], "note": "", "commit": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "session": 7, "prev": "0000000000000000000000000000000000000000000000000000000000000000", "hash": "331e4cff93a8891e98ca97727665c0f252f776b9582a77e7dd6e56a5dd3af7e0"}',
+  '{"v": 2, "seq": 2, "time": "2025-11-30T00:00:20Z", "kind": "command", "who": "Claude AI agent (aibot) · SHA256:3HMFvCvY", "as_root": false, "categories": ["inspect", "edit-files"], "flags": [], "tables": [], "note": "", "commit": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "session": 7, "prev": "331e4cff93a8891e98ca97727665c0f252f776b9582a77e7dd6e56a5dd3af7e0", "hash": "5a1703b9b512cd5ae363938c229f8ef00795ad3b584837720553b141978ab910"}',
 ];
 const DAY_TWO = [
-  '{"seq": 3, "time": "2025-12-01T00:00:05Z", "kind": "notice", "account": "", "key": "", "user": "", "cwd": "", "command": "The server booted.", "session": 0, "prev": "a84cab4bcb4e203c83362602f11ea3a642eb01b46d28a57a4f4eef0e2cee93d3", "hash": "662ea800537960fc8daee404317b3feedcc3c4f265cb3049e89aef33e0ee3aea"}',
-  '{"seq": 4, "time": "2025-12-01T00:00:30Z", "kind": "command", "account": "adamr", "key": "adamr", "user": "root", "cwd": "/root", "command": "mysql -p[secret:269f89f191ad] duris", "session": 8, "prev": "662ea800537960fc8daee404317b3feedcc3c4f265cb3049e89aef33e0ee3aea", "hash": "22c7bfad12188baaa3a47082ef774756061befec81debbbe0e86097ddf24664a"}',
+  '{"v": 2, "seq": 3, "time": "2025-12-01T00:00:05Z", "kind": "notice", "who": "", "as_root": false, "categories": [], "flags": [], "tables": [], "note": "Earlier entries, up to #41 (bbb), moved — “privately”.\\tok", "commit": "", "session": 0, "prev": "5a1703b9b512cd5ae363938c229f8ef00795ad3b584837720553b141978ab910", "hash": "20910a9cac361b5d0a93d640ea0e6d89c0a3d7196bb78700251611ec2a47aa6c"}',
+  '{"v": 2, "seq": 4, "time": "2025-12-01T00:00:30Z", "kind": "command", "who": "adamr · SHA256:yoQn7p+1", "as_root": true, "categories": ["database-write"], "flags": ["database-write"], "tables": ["player_data"], "note": "", "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "session": 8, "prev": "20910a9cac361b5d0a93d640ea0e6d89c0a3d7196bb78700251611ec2a47aa6c", "hash": "d9c9c3bfb814e8835bdae5b0755b375e449b739faa171d77093ee0c69be2c553"}',
 ];
 const GENESIS = '0'.repeat(64);
 const ALL: ServerCommandQuery = { limit: 500 };
@@ -45,14 +45,17 @@ function chain(
   const lines = specs.map((spec) => {
     seq += 1;
     const entry: ServerCommandEntry = {
+      v: 2,
       seq,
       time: '2026-11-30T03:00:00Z',
       kind: 'command',
-      account: 'durissbs',
-      key: 'aibot',
-      user: 'durissbs',
-      cwd: '/home/durissbs',
-      command: `command ${seq}`,
+      who: 'Claude AI agent (aibot) · SHA256:3HMFvCvY',
+      as_root: false,
+      categories: ['inspect'],
+      flags: [],
+      tables: [],
+      note: '',
+      commit: 'c'.repeat(64),
       session: 7,
       prev,
       hash: '',
@@ -95,7 +98,7 @@ describe('server command days', () => {
   it('reports the newest entry as the chain head', async () => {
     expect(await readServerCommandHead(directory)).toEqual({
       seq: 4,
-      hash: '22c7bfad12188baaa3a47082ef774756061befec81debbbe0e86097ddf24664a',
+      hash: 'd9c9c3bfb814e8835bdae5b0755b375e449b739faa171d77093ee0c69be2c553',
       time: '2025-12-01T00:00:30Z',
     });
   });
@@ -113,7 +116,8 @@ describe('server command chain', () => {
   it('returns a day newest first with an intact chain linked to the day before', async () => {
     const day = await readServerCommandDay(directory, '2025-12-01', ALL);
     expect(day.entries.map((entry) => entry.seq)).toEqual([4, 3]);
-    expect(day.entries[0].command).toBe('mysql -p[secret:269f89f191ad] duris');
+    expect(day.entries[0]).toMatchObject({ tables: ['player_data'], as_root: true });
+    expect(day.entries[1].note).toBe('Earlier entries, up to #41 (bbb), moved — “privately”.\tok');
     expect(day).toMatchObject({ total: 2, matched: 2, nextBefore: null });
     expect(day.chain).toEqual({ intact: true, startsChain: false });
   });
@@ -147,7 +151,7 @@ describe('server command chain', () => {
   it('reports an edited entry', async () => {
     await writeDay('2025-12-01', [
       DAY_TWO[0],
-      DAY_TWO[1].replace('adamr", "user', 'someone", "user'),
+      DAY_TWO[1].replace('"as_root": true', '"as_root": false'),
     ]);
     expect((await readServerCommandDay(directory, '2025-12-01', ALL)).chain).toEqual({
       intact: false,
@@ -181,6 +185,20 @@ describe('server command chain', () => {
     });
   });
 
+  it('never returns an entry from before summaries, with its command text', async () => {
+    const old =
+      '{"seq": 1, "time": "2025-11-30T00:00:10Z", "kind": "command", "account": "durissbs", "key": "aibot", "user": "durissbs", "cwd": "/home", "command": "cat .env", "session": 7, "prev": "' +
+      GENESIS +
+      '", "hash": "' +
+      'a'.repeat(64) +
+      '"}';
+    expect(parseServerCommandEntry(old)).toBeUndefined();
+    await writeDay('2025-11-30', [old]);
+    const day = await readServerCommandDay(directory, '2025-11-30', ALL);
+    expect(day.entries).toEqual([]);
+    expect(day.chain.intact).toBe(false);
+  });
+
   it('reports an over-long line without failing the day', async () => {
     await onlyRecentDays();
     const date = daysAgo(1);
@@ -203,9 +221,15 @@ describe('server command pages', () => {
   const date = daysAgo(1);
   beforeEach(async () => {
     await onlyRecentDays();
-    const specs: Partial<ServerCommandEntry>[] = [{ command: 'rm -rf /srv/evidence' }];
+    const specs: Partial<ServerCommandEntry>[] = [
+      { categories: ['database-write'], flags: ['database-write'], tables: ['auctions'] },
+    ];
     for (let i = 0; i < 1200; i += 1)
-      specs.push(i % 3 === 0 ? { account: 'adamr', key: 'adamr' } : { kind: 'login', command: '' });
+      specs.push(
+        i % 3 === 0
+          ? { who: 'adamr · SHA256:yoQn7p+1', categories: ['build-deploy'] }
+          : { kind: 'login', categories: [] },
+      );
     await writeDay(date, chain(0, GENESIS, specs).lines);
   });
 
@@ -223,14 +247,27 @@ describe('server command pages', () => {
   });
 
   it('filters the whole day on the server', async () => {
-    const found = await readServerCommandDay(directory, date, { limit: 10, text: 'EVIDENCE' });
-    expect(found.entries.map((entry) => entry.command)).toEqual(['rm -rf /srv/evidence']);
-    expect(found).toMatchObject({ total: 1201, matched: 1, nextBefore: null });
+    const writes = await readServerCommandDay(directory, date, {
+      limit: 10,
+      flag: 'database-write',
+    });
+    expect(writes.entries.map((entry) => entry.tables)).toEqual([['auctions']]);
+    expect(writes).toMatchObject({ total: 1201, matched: 1, nextBefore: null });
 
-    const adamr = await readServerCommandDay(directory, date, { limit: 500, account: 'adamr' });
+    const adamr = await readServerCommandDay(directory, date, {
+      limit: 500,
+      who: 'adamr · SHA256:yoQn7p+1',
+    });
     expect(adamr.matched).toBe(400);
-    expect(adamr.entries.every((entry) => entry.account === 'adamr')).toBe(true);
-    expect(adamr.accounts).toEqual(['adamr', 'durissbs']);
+    expect(adamr.whos).toEqual([
+      'Claude AI agent (aibot) · SHA256:3HMFvCvY',
+      'adamr · SHA256:yoQn7p+1',
+    ]);
+    const builds = await readServerCommandDay(directory, date, {
+      limit: 500,
+      category: 'build-deploy',
+    });
+    expect(builds.matched).toBe(400);
     const logins = await readServerCommandDay(directory, date, { limit: 1, kind: 'login' });
     expect(logins).toMatchObject({ matched: 800, nextBefore: logins.entries[0].seq });
   });

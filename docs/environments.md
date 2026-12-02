@@ -31,6 +31,7 @@ are replaceable values, not a required directory layout.
 | Selected MUD checkout and privileged bridge | `backend/.env` | `MUD_DIR`, `MUD_WS_URL`, `MUD_PROCESS_*` |
 | Website backup storage | `backend/.env` | `BACKUP_DIR` |
 | Public server command log (optional) | `backend/.env` | `SERVER_COMMAND_LOG_DIR` |
+| Public staff action log (optional) | `backend/.env` | `STAFF_ACTION_LOG_DIR`, `STAFF_ACTION_DELAY_HOURS` |
 | Discord battle delivery | `backend/.env` | `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID` |
 | Browser API, application WebSocket and static origins | `frontend/.env` | `VITE_API_URL`, `VITE_WS_URL`, `VITE_STATIC_URL`, `VITE_BASE_URL` |
 | Application paths, environment location and rendered artifacts | Deployment input | `BACKEND_ROOT`, `FRONTEND_DIST`, `BACKEND_ENV_FILE`, `RENDER_OUTPUT_DIR`, `DEPLOYMENT_ENV_FILE` |
@@ -71,6 +72,11 @@ The backend always requires:
 DurisMUD's publisher writes (`/var/lib/duris-audit/public` as installed by its
 `deploy/audit/setup-command-audit.sh`). When unset, `/api/public/server-commands`
 answers 503 and the page says the log is unavailable.
+
+`STAFF_ACTION_LOG_DIR` is optional: the absolute path of the game's
+`logs/staff-actions` directory (under `MUD_DIR` on production). When unset,
+`/api/public/staff-actions` answers 503. `STAFF_ACTION_DELAY_HOURS` (6, 24 or
+72; default 24) is how old a staff action must be before it is shown.
 
 `MUD_DATABASE_MODE=shared` deliberately reuses the web database. With
 `MUD_DATABASE_MODE=separate`, all five `MUD_DB_HOST`, `MUD_DB_PORT`,
