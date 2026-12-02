@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { VitePWA } from 'vite-plugin-pwa'
 import { parseViteEnvironment } from './config/environment.ts'
+import { pwaRuntimeCaching } from './config/pwaRuntimeCaching.ts'
 
 /**
  * Preload the hashed display-face files to reduce fallback-font display.
@@ -89,62 +90,7 @@ export default defineConfig(({ mode }) => {
               warnings: [],
             }),
           ],
-          runtimeCaching: [
-            {
-              // Never replay a POV or stored quote whose publication may have changed.
-              urlPattern: /\/api\/pvp(?:\/|$)/,
-              handler: 'NetworkOnly',
-            },
-            {
-              // cache static assets
-              urlPattern: /\.(?:js|css|woff|woff2)$/,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'static-assets',
-                expiration: {
-                  maxEntries: 100,
-                  maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
-                },
-              },
-            },
-            {
-              // cache images
-              urlPattern: /\.(?:png|jpg|jpeg|svg|gif|ico|webp)$/,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'images',
-                expiration: {
-                  maxEntries: 50,
-                  maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
-                },
-              },
-            },
-            {
-              // api requests - stale while revalidate for news/forum
-              urlPattern: /\/api\/(news|forum)/,
-              handler: 'StaleWhileRevalidate',
-              options: {
-                cacheName: 'api-cache',
-                expiration: {
-                  maxEntries: 50,
-                  maxAgeSeconds: 5 * 60, // 5 minutes
-                },
-              },
-            },
-            {
-              // auction api - network first (needs fresh data)
-              urlPattern: /\/api\/auction/,
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'auction-cache',
-                expiration: {
-                  maxEntries: 20,
-                  maxAgeSeconds: 60, // 1 minute
-                },
-                networkTimeoutSeconds: 5,
-              },
-            },
-          ],
+          runtimeCaching: pwaRuntimeCaching,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api/],
         },

@@ -7,7 +7,8 @@
     "nightwatch.conf.*",
     "playwright.config.*",
     "eslint.config.*",
-    "config/environment.ts"
+    "config/environment.ts",
+    "config/pwaRuntimeCaching.ts"
   ],
   "compilerOptions": {
     "noEmit": true,

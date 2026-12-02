@@ -118,7 +118,7 @@ function formatTime(dateString: string): string {
     </div>
 
     <!-- History list -->
-    <ScrollArea v-else class="h-[calc(100vh-320px)]">
+    <ScrollArea v-else class="h-[calc(100vh-320px)] supports-[height:100dvh]:h-[calc(100dvh-320px)]">
       <div class="space-y-3 pr-4">
         <div
           v-for="entry in history"

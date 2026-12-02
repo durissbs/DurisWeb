@@ -1324,7 +1324,7 @@ function handleGitCommitted(commitHash: string) {
 </script>
 
 <template>
-  <div class="h-[calc(100vh-102px)] flex flex-col">
+  <div class="h-[calc(100vh-102px)] supports-[height:100dvh]:h-[calc(100dvh-102px)] flex flex-col">
     <!-- Header -->
     <header class="border-b bg-background px-4 py-3 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-4">

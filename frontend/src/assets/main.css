@@ -142,11 +142,14 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    /* Fallback first; dvh tracks mobile browser toolbars so fixed bottom UI cannot cover content. */
     height: 100vh;
+    height: 100dvh;
     width: 100vw;
   }
   #app {
     height: 100vh;
+    height: 100dvh;
     width: 100vw;
     overflow: hidden;
   }
