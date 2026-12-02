@@ -13,6 +13,10 @@ import { createHead } from '@unhead/vue/client'
 
 import App from './App.vue'
 import router from './router'
+import { purgeRetiredApiCaches } from './utils/retiredApiCaches'
+
+// Earlier service workers cached session-dependent forum responses; drop them.
+void purgeRetiredApiCaches()
 
 const app = createApp(App)
 const head = createHead()

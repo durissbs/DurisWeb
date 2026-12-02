@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { authApi } from '@/features/auth/api'
 import type { UserContext, CharacterInfo } from '@/types'
+import { purgeRetiredApiCaches } from '@/utils/retiredApiCaches'
 
 // Global auth state (shared across all components)
 const user = ref<UserContext | null>(null)
@@ -157,6 +158,8 @@ export function useAuth() {
     } catch (err: any) {
       error.value = err.response?.data?.error || 'Logout failed'
     } finally {
+      // Even if the server call fails, leave no cached API responses for the next person.
+      await purgeRetiredApiCaches()
       isLoading.value = false
     }
   }

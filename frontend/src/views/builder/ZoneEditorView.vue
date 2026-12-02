@@ -1324,7 +1324,7 @@ function handleGitCommitted(commitHash: string) {
 </script>
 
 <template>
-  <div class="h-[calc(100vh-102px)] flex flex-col">
+  <div class="h-[calc(100vh-102px)] supports-[height:100dvh]:h-[calc(100dvh-102px)] flex flex-col">
     <!-- Header -->
     <header class="border-b bg-background px-4 py-3 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-4">
@@ -1334,7 +1334,8 @@ function handleGitCommitted(commitHash: string) {
         <div>
           <h1 class="text-xl font-semibold" v-html="zoneNameHtml" />
           <p class="text-sm text-muted-foreground">
-            Zone {{ zoneNumber }} - {{ rooms.length }} rooms, {{ mobs.length }} mobs, {{ objects.length }} objects
+            Zone {{ zoneNumber }} - {{ rooms.length }} rooms, {{ mobs.length }} mobs,
+            {{ objects.length }} objects
           </p>
         </div>
 
@@ -1359,11 +1360,29 @@ function handleGitCommitted(commitHash: string) {
 
       <!-- Centered entity name with ANSI colors (only in editor mode) -->
       <template v-if="mainView === 'editor'">
-        <div v-if="activeEntityType === 'room' && selectedRoomNameHtml" class="text-lg font-medium" v-html="selectedRoomNameHtml" />
-        <div v-else-if="activeEntityType === 'mob' && selectedMobNameHtml" class="text-lg font-medium" v-html="selectedMobNameHtml" />
-        <div v-else-if="activeEntityType === 'obj' && selectedObjectNameHtml" class="text-lg font-medium" v-html="selectedObjectNameHtml" />
+        <div
+          v-if="activeEntityType === 'room' && selectedRoomNameHtml"
+          class="text-lg font-medium"
+          v-html="selectedRoomNameHtml"
+        />
+        <div
+          v-else-if="activeEntityType === 'mob' && selectedMobNameHtml"
+          class="text-lg font-medium"
+          v-html="selectedMobNameHtml"
+        />
+        <div
+          v-else-if="activeEntityType === 'obj' && selectedObjectNameHtml"
+          class="text-lg font-medium"
+          v-html="selectedObjectNameHtml"
+        />
         <div v-else class="text-muted-foreground text-sm">
-          {{ activeEntityType === 'room' ? 'No room selected' : activeEntityType === 'mob' ? 'No mob selected' : 'No object selected' }}
+          {{
+            activeEntityType === "room"
+              ? "No room selected"
+              : activeEntityType === "mob"
+                ? "No mob selected"
+                : "No object selected"
+          }}
         </div>
       </template>
       <div v-else />
@@ -1522,12 +1541,10 @@ function handleGitCommitted(commitHash: string) {
           <!-- Search Input -->
           <div class="p-2 border-b">
             <div class="relative">
-              <Search class="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
-              <Input
-                v-model="searchQuery"
-                placeholder="Search..."
-                class="h-7 pl-7 text-xs"
+              <Search
+                class="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground"
               />
+              <Input v-model="searchQuery" placeholder="Search..." class="h-7 pl-7 text-xs" />
             </div>
           </div>
 
@@ -1548,7 +1565,7 @@ function handleGitCommitted(commitHash: string) {
               />
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs text-muted-foreground">
-                  {{ filteredRooms.length }}{{ searchQuery ? ` / ${rooms.length}` : '' }} rooms
+                  {{ filteredRooms.length }}{{ searchQuery ? ` / ${rooms.length}` : "" }} rooms
                 </span>
                 <Button
                   variant="outline"
@@ -1606,7 +1623,7 @@ function handleGitCommitted(commitHash: string) {
               />
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs text-muted-foreground">
-                  {{ filteredMobs.length }}{{ searchQuery ? ` / ${mobs.length}` : '' }} mobs
+                  {{ filteredMobs.length }}{{ searchQuery ? ` / ${mobs.length}` : "" }} mobs
                 </span>
                 <Button
                   variant="outline"
@@ -1647,7 +1664,9 @@ function handleGitCommitted(commitHash: string) {
             <div v-show="activeEntityType === 'obj'" class="space-y-1">
               <!-- Streaming Progress -->
               <ZoneLoadingProgress
-                v-show="objectState.isStreaming || (objectState.total > 0 && !objectState.isComplete)"
+                v-show="
+                  objectState.isStreaming || (objectState.total > 0 && !objectState.isComplete)
+                "
                 type="objects"
                 :loaded="objectState.loaded"
                 :total="objectState.total"
@@ -1658,7 +1677,8 @@ function handleGitCommitted(commitHash: string) {
               />
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs text-muted-foreground">
-                  {{ filteredObjects.length }}{{ searchQuery ? ` / ${objects.length}` : '' }} objects
+                  {{ filteredObjects.length
+                  }}{{ searchQuery ? ` / ${objects.length}` : "" }} objects
                 </span>
                 <Button
                   variant="outline"
@@ -1723,7 +1743,10 @@ function handleGitCommitted(commitHash: string) {
         <!-- Room Editor Mode -->
         <template v-if="activeEntityType === 'room'">
           <!-- Tabs for open rooms -->
-          <div v-if="openRooms.length > 0" class="border-b px-2 pt-2 flex items-center gap-1 overflow-x-auto shrink-0 bg-muted/20">
+          <div
+            v-if="openRooms.length > 0"
+            class="border-b px-2 pt-2 flex items-center gap-1 overflow-x-auto shrink-0 bg-muted/20"
+          >
             <div
               v-for="vnum in openRooms"
               :key="vnum"
@@ -1792,7 +1815,10 @@ function handleGitCommitted(commitHash: string) {
         <!-- Mob Editor Mode -->
         <template v-else-if="activeEntityType === 'mob'">
           <!-- Tabs for open mobs -->
-          <div v-if="openMobs.length > 0" class="border-b px-2 pt-2 flex items-center gap-1 overflow-x-auto shrink-0 bg-muted/20">
+          <div
+            v-if="openMobs.length > 0"
+            class="border-b px-2 pt-2 flex items-center gap-1 overflow-x-auto shrink-0 bg-muted/20"
+          >
             <div
               v-for="vnum in openMobs"
               :key="vnum"
@@ -1861,7 +1887,10 @@ function handleGitCommitted(commitHash: string) {
         <!-- Object Editor Mode -->
         <template v-else-if="activeEntityType === 'obj'">
           <!-- Tabs for open objects -->
-          <div v-if="openObjects.length > 0" class="border-b px-2 pt-2 flex items-center gap-1 overflow-x-auto shrink-0 bg-muted/20">
+          <div
+            v-if="openObjects.length > 0"
+            class="border-b px-2 pt-2 flex items-center gap-1 overflow-x-auto shrink-0 bg-muted/20"
+          >
             <div
               v-for="vnum in openObjects"
               :key="vnum"
@@ -1971,7 +2000,8 @@ function handleGitCommitted(commitHash: string) {
         <DialogHeader>
           <DialogTitle>Clone Room</DialogTitle>
           <DialogDescription>
-            Create copies of this room. Exits will NOT be copied - you'll need to set them up manually.
+            Create copies of this room. Exits will NOT be copied - you'll need to set them up
+            manually.
           </DialogDescription>
         </DialogHeader>
         <div class="grid gap-4 py-4">
@@ -1992,9 +2022,7 @@ function handleGitCommitted(commitHash: string) {
               max="100"
               class="font-mono w-24"
             />
-            <p class="text-xs text-muted-foreground">
-              How many copies to create (1-100)
-            </p>
+            <p class="text-xs text-muted-foreground">How many copies to create (1-100)</p>
           </div>
           <div class="grid gap-2">
             <Label for="targetVnum">Starting VNUM (optional)</Label>
@@ -2010,16 +2038,11 @@ function handleGitCommitted(commitHash: string) {
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" @click="cloneRoomDialogOpen = false">
-            Cancel
-          </Button>
-          <Button
-            @click="executeCloneRoom"
-            :disabled="isCloning"
-          >
+          <Button variant="outline" @click="cloneRoomDialogOpen = false"> Cancel </Button>
+          <Button @click="executeCloneRoom" :disabled="isCloning">
             <Copy v-if="!isCloning" class="h-4 w-4 mr-2" />
             <RefreshCw v-else class="h-4 w-4 mr-2 animate-spin" />
-            Clone {{ cloneRoomCount > 1 ? `(${cloneRoomCount})` : '' }}
+            Clone {{ cloneRoomCount > 1 ? `(${cloneRoomCount})` : "" }}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -2031,7 +2054,8 @@ function handleGitCommitted(commitHash: string) {
         <AlertDialogHeader>
           <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
           <AlertDialogDescription>
-            You have {{ zoneCache.dirtyCount.value }} unsaved change(s). This will discard all local changes and reload from the server. This action cannot be undone.
+            You have {{ zoneCache.dirtyCount.value }} unsaved change(s). This will discard all local
+            changes and reload from the server. This action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -2058,7 +2082,10 @@ function handleGitCommitted(commitHash: string) {
         <AlertTriangle class="h-4 w-4 text-warning" />
         <AlertTitle>Unsaved changes from previous session</AlertTitle>
         <AlertDescription class="flex items-center justify-between">
-          <span>You have {{ zoneCache.dirtyCount.value }} unsaved change(s) that were not saved to file.</span>
+          <span
+            >You have {{ zoneCache.dirtyCount.value }} unsaved change(s) that were not saved to
+            file.</span
+          >
           <div class="flex gap-2 ml-4">
             <Button size="sm" variant="outline" @click="dismissRecoveryBanner">
               Keep Editing

@@ -86,7 +86,7 @@ function formatTime(dateString: string): string {
         <History class="h-4 w-4 text-muted-foreground" />
         <h3 class="text-sm font-medium">Edit History</h3>
         <span v-if="total > 0" class="text-xs text-muted-foreground">
-          ({{ total }} {{ total === 1 ? 'entry' : 'entries' }})
+          ({{ total }} {{ total === 1 ? "entry" : "entries" }})
         </span>
       </div>
     </div>
@@ -105,9 +105,7 @@ function formatTime(dateString: string): string {
     <!-- Error -->
     <Alert v-else-if="error" variant="destructive">
       <AlertCircle class="h-4 w-4" />
-      <AlertDescription>
-        Failed to load history. {{ (error as Error).message }}
-      </AlertDescription>
+      <AlertDescription> Failed to load history. {{ (error as Error).message }} </AlertDescription>
     </Alert>
 
     <!-- Empty state -->
@@ -118,7 +116,10 @@ function formatTime(dateString: string): string {
     </div>
 
     <!-- History list -->
-    <ScrollArea v-else class="h-[calc(100vh-320px)]">
+    <ScrollArea
+      v-else
+      class="h-[calc(100vh-320px)] supports-[height:100dvh]:h-[calc(100dvh-320px)]"
+    >
       <div class="space-y-3 pr-4">
         <div
           v-for="entry in history"
