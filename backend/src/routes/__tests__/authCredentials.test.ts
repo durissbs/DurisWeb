@@ -17,6 +17,7 @@ jest.unstable_mockModule('bcrypt', () => ({
 }));
 jest.unstable_mockModule('../../services/accountService.js', () => ({
   accountExists: async () => true,
+  getAccount: async () => ({ accountName: 'CredentialFixture', isBlocked: false, createdAt: 0 }),
   parseAccountFile: async () => ({
     accountName: 'CredentialFixture',
     email: 'fixture@example.invalid',

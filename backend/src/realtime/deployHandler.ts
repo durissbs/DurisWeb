@@ -1,7 +1,7 @@
 import { safeFailureCode } from '../utils/safeFailureCode.js';
 import { randomUUID } from 'node:crypto';
 import logger from '../utils/logger.js';
-import { verifyWebSocketToken } from '../middleware/auth.js';
+import { accountAllowsToken, verifyWebSocketToken } from '../middleware/auth.js';
 import { parseAccountFile } from '../services/accountService.js';
 import { hasActiveWebSession } from '../services/sessionService.js';
 import { getUserPermissions } from '../services/permissionService.js';
@@ -58,7 +58,7 @@ export const deployHandlers: Record<string, MessageHandler> = {
 
       // Parse account and check permissions
       const accountData = await parseAccountFile(payload.accountName);
-      if (!accountData) {
+      if (!accountData || !accountAllowsToken(accountData, payload)) {
         sendApplicationMessage(
           ws,
           JSON.stringify({

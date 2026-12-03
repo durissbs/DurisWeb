@@ -6,6 +6,8 @@ import { sendApplicationMessage } from '../utils/applicationWebSocket.js';
 import { unlink } from 'node:fs/promises';
 import { pool } from '../db/connection.js';
 import { hasActiveWebSession } from './sessionService.js';
+import { getAccount } from './accountService.js';
+import { getUserPermissions } from './permissionService.js';
 import logger from '../utils/logger.js';
 import { recordHookActivity } from '../hooks/hookActivity.js';
 import { getBackendConfiguration } from '../config/environment.js';
@@ -22,7 +24,12 @@ interface TerminalSession {
   bashrcPath: string;
   outputBuffer: string;
   outputTimer: NodeJS.Timeout | null;
+  /** When terminal access (Overlord or terminal_access) was last confirmed. */
+  accessCheckedAt: number;
 }
+
+/** How long a terminal may run on one access check before it is checked again. */
+const ACCESS_RECHECK_MS = 30_000;
 
 // Active terminal sessions
 const activeSessions = new Map<number, TerminalSession>();
@@ -237,6 +244,7 @@ BASHRC
       bashrcPath,
       outputBuffer: '',
       outputTimer: null,
+      accessCheckedAt: Date.now(),
     };
 
     // Store session
@@ -421,11 +429,31 @@ export async function isTerminalOperationAuthorized(
   }
 
   const active = await hasActiveWebSession(accountName, webSessionId);
+  if (!active) return false;
+
+  // Access is checked when the terminal opens; recheck it while the terminal is
+  // used, so a revoked grant, a block or a lost Overlord role ends the shell.
+  if (Date.now() - session.accessCheckedAt > ACCESS_RECHECK_MS) {
+    if (!(await accountHasTerminalAccess(accountName))) {
+      await cleanupSession(sessionId, 'ended');
+      return false;
+    }
+    session.accessCheckedAt = Date.now();
+  }
   return (
-    active &&
     activeSessions.get(sessionId) === session &&
     session.ws === ws &&
     sessionsByWebSocket.get(ws) === sessionId
+  );
+}
+
+/** Whether the account may use the terminal now: not blocked, and Overlord or terminal_access. */
+export async function accountHasTerminalAccess(accountName: string): Promise<boolean> {
+  const account = await getAccount(accountName);
+  if (!account || account.isBlocked) return false;
+  const permissions = await getUserPermissions(accountName, account.characters);
+  return (
+    permissions.role === 'overlord' || permissions.adminPermissions.includes('terminal_access')
   );
 }
 
@@ -517,11 +545,18 @@ export async function cleanupAllSessions(): Promise<void> {
  * Destroy every active terminal session owned by an account.
  */
 export async function cleanupAccountSessions(accountName: string): Promise<void> {
-  const pending = pendingSessions.get(accountName);
-  pending?.cancel();
-  await pending?.promise;
-  for (const sessionId of getAccountSessions(accountName)) {
-    await cleanupSession(sessionId, 'ended');
+  // Sessions are keyed by the name as signed in; match however it was typed.
+  const lower = accountName.toLowerCase();
+  for (const [name, pending] of [...pendingSessions]) {
+    if (name.toLowerCase() !== lower) continue;
+    pending.cancel();
+    await pending.promise;
+  }
+  for (const name of [...sessionsByAccount.keys()]) {
+    if (name.toLowerCase() !== lower) continue;
+    for (const sessionId of getAccountSessions(name)) {
+      await cleanupSession(sessionId, 'ended');
+    }
   }
 }
 

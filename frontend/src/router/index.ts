@@ -532,13 +532,15 @@ const router = createRouter({
       meta: { public: true },
     },
 
-    // Public log of the commands run on the server (no auth required)
+    // Server command log: any signed-in account granted view_server_commands, not
+    // only immortals, so it stays outside /admin (which requires level 57+).
     {
       path: '/server-commands',
       name: 'server-commands',
       component: () => import('../views/ServerCommandsView.vue'),
-      meta: { public: true },
+      meta: { requiresAuth: true, requiredPermission: 'view_server_commands' },
     },
+    { path: '/admin/server-commands', redirect: '/server-commands' },
 
     // 403 Forbidden Page
     {

@@ -186,7 +186,7 @@ export function createApp({
   app.use('/api/changelog', changelogRouter);
   app.use('/api/named-sets', namedSetsRouter);
   app.use('/api/public/statistics', publicStatisticsRoutes);
-  app.use('/api/public/server-commands', serverCommandRoutes);
+  app.use('/api/admin/server-commands', serverCommandRoutes);
   app.use('/api/hooks', hookRoutes);
   app.use('/api', apiNotFound);
 

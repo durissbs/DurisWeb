@@ -56,12 +56,12 @@ export interface ServerCommandFilters {
 
 export const serverCommandsApi = {
   getDays: async () => {
-    const response = await api.get('/api/public/server-commands')
+    const response = await api.get('/api/admin/server-commands')
     return response.data as ServerCommandDays
   },
 
   getPage: async (date: string, filters: ServerCommandFilters, before?: number) => {
-    const response = await api.get(`/api/public/server-commands/${date}`, {
+    const response = await api.get(`/api/admin/server-commands/${date}`, {
       params: {
         before,
         q: filters.text || undefined,

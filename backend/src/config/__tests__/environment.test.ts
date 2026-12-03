@@ -88,6 +88,28 @@ describe('backend environment configuration', () => {
     },
   );
 
+  it('reads site owners as Name@YYYY-MM-DD, bound to the end of that UTC day', () => {
+    expect(parseBackendEnvironment(validEnvironment()).siteOwnerAccounts).toEqual([]);
+    expect(
+      parseBackendEnvironment({
+        ...validEnvironment(),
+        SITE_OWNER_ACCOUNTS: ' Belt@2026-12-03 , other_1@2025-01-31 ',
+      }).siteOwnerAccounts,
+    ).toEqual([
+      { name: 'belt', createdBy: Date.parse('2026-12-03T23:59:59Z') / 1000 },
+      { name: 'other_1', createdBy: Date.parse('2025-01-31T23:59:59Z') / 1000 },
+    ]);
+  });
+
+  it.each(['Belt', 'Belt@2026-02-30', 'Belt@26-12-03', 'Belt;rm@2026-12-03', 'Belt@2026-12-03x'])(
+    'rejects site owner entry %s',
+    (value) => {
+      expect(() =>
+        parseBackendEnvironment({ ...validEnvironment(), SITE_OWNER_ACCOUNTS: value }),
+      ).toThrow('SITE_OWNER_ACCOUNTS');
+    },
+  );
+
   it('accepts an optional complete Discord bot configuration', () => {
     expect(parseBackendEnvironment(validEnvironment()).discordBot).toBeUndefined();
     expect(

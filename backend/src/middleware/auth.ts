@@ -99,6 +99,18 @@ export function verifyTerminalToken(token: string): JWTPayload | null {
   return payload?.tokenType === 'terminal' ? payload : null;
 }
 
+/**
+ * Whether a token may still act for the account: the account is not blocked, and
+ * the token was issued after the account was created, so a session of a deleted
+ * account never carries over to a new account that reuses its name.
+ */
+export function accountAllowsToken(
+  account: { isBlocked: boolean; createdAt: number },
+  payload: Pick<JWTPayload, 'iat'>,
+): boolean {
+  return !account.isBlocked && !(account.createdAt > 0 && payload.iat < account.createdAt);
+}
+
 export function isAccessToken(payload: JWTPayload | null): payload is JWTPayload {
   return payload !== null && (payload.tokenType === undefined || payload.tokenType === 'access');
 }
@@ -148,7 +160,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     // Parse account file to get characters
     const accountData = await parseAccountFile(payload.accountName);
 
-    if (!accountData) {
+    if (!accountData || !accountAllowsToken(accountData, payload)) {
       res.status(401).json({ error: 'Account not found' });
       return;
     }

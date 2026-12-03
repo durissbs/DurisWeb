@@ -17,6 +17,7 @@ jest.unstable_mockModule('bcrypt', () => ({
 }));
 jest.unstable_mockModule('../../services/accountService.js', () => ({
   parseAccountFile,
+  getAccount: jest.fn(),
   accountExists: jest.fn(),
   isBcryptHash,
   updateAccountPassword,
@@ -45,6 +46,7 @@ jest.unstable_mockModule('../../middleware/auth.js', () => ({
   verifyToken: jest.fn(),
   isAccessToken: jest.fn(() => true),
   isRefreshToken: jest.fn(() => true),
+  accountAllowsToken: jest.fn(() => true),
   requireAuth: (req: any, _res: any, next: any) => {
     req.user = {
       accountName: 'Cwial',

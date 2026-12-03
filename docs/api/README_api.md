@@ -97,7 +97,7 @@ the default page size is 50, with limit 1–100 and pages capped at 10,000.
 | `/api/push` | `routes/push.ts` | VAPID key and authenticated subscriptions |
 | `/api/changelog` | `features/changelog/routes.ts` | Changelog reads and permissioned management |
 | `/api/public/statistics` | `routes/publicStatistics.ts` | Public faction activity, date, and overlap statistics |
-| `/api/public/server-commands` | `routes/serverCommands.ts` | Public log of the commands run on the server |
+| `/api/admin/server-commands` | `routes/serverCommands.ts` | Log of the commands run on the server (`view_server_commands`) |
 | `/api/named-sets` | `features/namedSets/routes.ts` | Public named-set spell report (the in-game `namedreport`) |
 | `/api/hooks` | `routes/hooks.ts` | Permissioned hook state, website toggle, and reconciliation |
 
@@ -688,19 +688,23 @@ returns 503 `{ error }` with `no-store`; that result is retained for 15 seconds
 so a cache miss does not cause repeated Redis and season lookups. Concurrent
 misses share one read. The page is `/named-sets`.
 
-### Public server command log
+### Server command log
 
-The `/server-commands` page publishes every command run on the production
-server's shell, so players can see what staff and agents do there. DurisMUD
+The `/server-commands` page shows every command run on the production
+server's shell, with secrets replaced, to signed-in accounts granted the
+`view_server_commands` permission (Overlords always), whatever their level: it
+is not under `/admin`, which requires immortal level. Both API routes require
+sign-in (401 otherwise) and the permission (403 otherwise);
+`/admin/server-commands` redirects to the page. DurisMUD
 records and writes it (`scripts/command_audit.py`, described in DurisMUD
 `docs/operations/SERVER_COMMAND_AUDIT.md`); the website only reads the day
 files in `SERVER_COMMAND_LOG_DIR` and has no database table or write path.
 
-`GET /api/public/server-commands` returns `{ days, head }`: the UTC dates that
+`GET /api/admin/server-commands` returns `{ days, head }`: the UTC dates that
 have a file, newest first, and the newest entry's `{ seq, hash, time }` (the
 chain head, shown on the page so visitors can record it), or null.
 
-`GET /api/public/server-commands/YYYY-MM-DD` returns one page of the day:
+`GET /api/admin/server-commands/YYYY-MM-DD` returns one page of the day:
 `{ date, entries, total, matched, nextBefore, accounts, keys, chain }`.
 `entries` are the matching entries newest first, each with `seq`, `time`,
 `kind` (`login`, `command` or `notice`), `account`, `key`, `user`, `cwd`,

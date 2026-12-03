@@ -79,8 +79,16 @@ export interface BackendConfiguration {
   };
   publicPopulationDelayHours: 3 | 6;
   backupDirectory: string;
-  /** Day files of the public server command log; unset hides the log. */
+  /** Day files of the server command log; unset hides the log. */
   serverCommandLogDirectory?: string;
+  /**
+   * Accounts treated as Overlords on the website whatever their characters'
+   * levels, for owners without a level-62 character; it changes nothing in the
+   * game. Each is bound to the account that existed when it was configured: an
+   * account of that name created after `createdBy` (a deleted name taken again)
+   * is not an owner.
+   */
+  siteOwnerAccounts: SiteOwnerAccount[];
   siteUrl: string;
   jwtSecret: string;
   logLevel: 'error' | 'warn' | 'info' | 'http' | 'verbose' | 'debug' | 'silly';
@@ -322,6 +330,36 @@ function requiredMudWebSocketUrl(source: EnvironmentSource, issues: string[]): s
     // requiredUrl already recorded the invalid URL.
   }
   return value;
+}
+
+export interface SiteOwnerAccount {
+  /** Lowercased account name. */
+  name: string;
+  /** Unix seconds: the account must have been created by then (end of the given UTC day). */
+  createdBy: number;
+}
+
+/** Parses `Name@YYYY-MM-DD, ...`: each account and the day it was configured. */
+function parseSiteOwners(
+  source: EnvironmentSource,
+  name: string,
+  issues: string[],
+): SiteOwnerAccount[] {
+  const entries = (source[name] ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const owners: SiteOwnerAccount[] = [];
+  for (const entry of entries) {
+    const match = /^([A-Za-z0-9_-]{1,32})@(\d{4}-\d{2}-\d{2})$/.exec(entry);
+    const day = match ? Date.parse(`${match[2]}T00:00:00Z`) : Number.NaN;
+    if (!match || Number.isNaN(day) || new Date(day).toISOString().slice(0, 10) !== match[2]) {
+      issues.push(`${name} entries must be AccountName@YYYY-MM-DD separated by commas`);
+      return [];
+    }
+    owners.push({ name: match[1].toLowerCase(), createdBy: day / 1000 + 86_399 });
+  }
+  return owners;
 }
 
 /** Parses exact HTTP origins for credentialed CORS requests. */
@@ -623,6 +661,7 @@ export function parseBackendEnvironment(source: EnvironmentSource): BackendConfi
     publicPopulationDelayHours: populationDelay === '3' ? 3 : 6,
     backupDirectory: requiredAbsolutePath(source, 'BACKUP_DIR', issues),
     serverCommandLogDirectory: optionalAbsolutePath(source, 'SERVER_COMMAND_LOG_DIR', issues),
+    siteOwnerAccounts: parseSiteOwners(source, 'SITE_OWNER_ACCOUNTS', issues),
     siteUrl: requiredUrl(source, 'SITE_URL', ['http:', 'https:'], issues).replace(/\/$/, ''),
     jwtSecret: requiredString(source, 'JWT_SECRET', issues, 32),
     logLevel: requiredEnum(

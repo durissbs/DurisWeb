@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import type { Router as RouterType } from 'express';
 import rateLimit from 'express-rate-limit';
 import { getBackendConfiguration } from '../config/environment.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   isServerCommandKind,
@@ -24,6 +25,9 @@ router.use(
     message: { error: 'Too many server command requests, please slow down' },
   }),
 );
+
+// Only signed-in accounts granted view_server_commands (and Overlords) may read the log.
+router.use(requireAuth, requirePermission('view_server_commands'));
 
 const UNAVAILABLE = { error: 'The server command log is not available' };
 const DEFAULT_PAGE_ENTRIES = 200;
@@ -59,7 +63,7 @@ function parseQuery(query: Request['query']): ServerCommandQuery {
 }
 
 /**
- * GET /api/public/server-commands
+ * GET /api/admin/server-commands
  * Days with logged server commands, newest first, and the newest entry (the chain head).
  */
 router.get('/', async (_req: Request, res: Response) => {
@@ -78,7 +82,7 @@ router.get('/', async (_req: Request, res: Response) => {
 });
 
 /**
- * GET /api/public/server-commands/:date?before=&limit=&q=&account=&key=&kind=
+ * GET /api/admin/server-commands/:date?before=&limit=&q=&account=&key=&kind=
  * One page of a UTC day's matching commands, newest first, with the hash chain check.
  */
 router.get('/:date', async (req: Request, res: Response) => {
