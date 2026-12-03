@@ -51,7 +51,6 @@ import {
   Radio,
   Globe,
   Monitor,
-  Terminal,
 } from '@lucide/vue'
 import {
   DropdownMenu,
@@ -431,8 +430,7 @@ const isPlayPage = computed(() => route.path === '/play')
                     $route.path.startsWith('/auction') ||
                     $route.path === '/mudlet-gui' ||
                     $route.name === 'privacy' ||
-                    $route.path === '/status' ||
-                    $route.path === '/server-commands',
+                    $route.path === '/status',
                 )
               "
             >
@@ -470,10 +468,6 @@ const isPlayPage = computed(() => route.path === '/play')
               <DropdownMenuItem @click="router.push('/status')" class="cursor-pointer">
                 <Radio class="mr-2 h-4 w-4" />
                 <span>Server Status</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem @click="router.push('/server-commands')" class="cursor-pointer">
-                <Terminal class="mr-2 h-4 w-4" />
-                <span>Server Commands</span>
               </DropdownMenuItem>
               <DropdownMenuItem as-child class="cursor-pointer">
                 <RouterLink to="/privacy" :aria-current="$route.name === 'privacy' ? 'page' : undefined">

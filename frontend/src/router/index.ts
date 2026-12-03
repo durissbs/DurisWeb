@@ -385,6 +385,12 @@ const router = createRouter({
           meta: { requiresAuth: true, requiredPermission: 'view_server_health' },
         },
         {
+          path: 'server-commands',
+          name: 'admin-server-commands',
+          component: () => import('../views/ServerCommandsView.vue'),
+          meta: { requiresAuth: true, requiredPermission: 'view_server_commands' },
+        },
+        {
           path: 'git-history',
           name: 'admin-git-history',
           component: () => import('../views/admin/GitHistoryView.vue'),
@@ -532,13 +538,8 @@ const router = createRouter({
       meta: { public: true },
     },
 
-    // Public log of the commands run on the server (no auth required)
-    {
-      path: '/server-commands',
-      name: 'server-commands',
-      component: () => import('../views/ServerCommandsView.vue'),
-      meta: { public: true },
-    },
+    // The server command log moved into the admin area (view_server_commands).
+    { path: '/server-commands', redirect: '/admin/server-commands' },
 
     // 403 Forbidden Page
     {

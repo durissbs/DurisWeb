@@ -4,6 +4,7 @@ import { pool as db, mudPool } from '../db/connection.js';
 import type { MudAccountCharacter } from './accountService.js';
 import { getForumSettings } from './forumSettingsService.js';
 import { getUserPermissions as getAdminPermissions } from './adminPermissionService.js';
+import { getBackendConfiguration } from '../config/environment.js';
 import logger from '../utils/logger.js';
 
 export interface CharacterInfo {
@@ -123,6 +124,11 @@ export async function getCharacterInfo(characterNames: string[]): Promise<Charac
   }
 }
 
+/** Whether the account is listed in SITE_OWNER_ACCOUNTS. */
+export function isSiteOwner(accountName: string): boolean {
+  return getBackendConfiguration().siteOwnerAccounts.includes(accountName.toLowerCase());
+}
+
 /**
  * Determine user permissions based on characters and dynamic forum settings
  *
@@ -139,8 +145,10 @@ export async function calculatePermissions(
   accountName: string,
   characters: CharacterInfo[],
 ): Promise<UserPermissions> {
-  // Find highest level character
-  const maxLevel = characters.length > 0 ? Math.max(...characters.map((c) => c.level)) : 0;
+  // Find highest level character. A site owner (SITE_OWNER_ACCOUNTS) counts as
+  // an Overlord on the website whatever their characters' levels.
+  const characterLevel = characters.length > 0 ? Math.max(...characters.map((c) => c.level)) : 0;
+  const maxLevel = isSiteOwner(accountName) ? Math.max(characterLevel, 62) : characterLevel;
 
   // Extract unique guilds (filter out empty strings)
   const guilds = [...new Set(characters.map((c) => c.guild).filter(Boolean))];

@@ -30,7 +30,8 @@ are replaceable values, not a required directory layout.
 | Website cache and scoped MUD Redis access | `backend/.env` | `CACHE_REDIS_*`, `MUD_REDIS_*` |
 | Selected MUD checkout and privileged bridge | `backend/.env` | `MUD_DIR`, `MUD_WS_URL`, `MUD_PROCESS_*` |
 | Website backup storage | `backend/.env` | `BACKUP_DIR` |
-| Public server command log (optional) | `backend/.env` | `SERVER_COMMAND_LOG_DIR` |
+| Server command log (optional) | `backend/.env` | `SERVER_COMMAND_LOG_DIR` |
+| Site owners (optional) | `backend/.env` | `SITE_OWNER_ACCOUNTS` |
 | Discord battle delivery | `backend/.env` | `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID` |
 | Browser API, application WebSocket and static origins | `frontend/.env` | `VITE_API_URL`, `VITE_WS_URL`, `VITE_STATIC_URL`, `VITE_BASE_URL` |
 | Application paths, environment location and rendered artifacts | Deployment input | `BACKEND_ROOT`, `FRONTEND_DIST`, `BACKEND_ENV_FILE`, `RENDER_OUTPUT_DIR`, `DEPLOYMENT_ENV_FILE` |
@@ -69,8 +70,15 @@ The backend always requires:
 
 `SERVER_COMMAND_LOG_DIR` is optional: the absolute path of the day files that
 DurisMUD's publisher writes (`/var/lib/duris-audit/public` as installed by its
-`deploy/audit/setup-command-audit.sh`). When unset, `/api/public/server-commands`
+`deploy/audit/setup-command-audit.sh`). When unset, `/api/admin/server-commands`
 answers 503 and the page says the log is unavailable.
+
+`SITE_OWNER_ACCOUNTS` is optional: a comma-separated list of account names the
+website treats as Overlords (level 62) whatever their characters' levels, so an
+owner without a level-62 character can use the admin screens and grant
+permissions. It gives every Overlord power on the website, including the admin
+terminal, and changes nothing in the game. Matching ignores letter case;
+anything other than letters, digits, `_` and `-` fails configuration.
 
 `MUD_DATABASE_MODE=shared` deliberately reuses the web database. With
 `MUD_DATABASE_MODE=separate`, all five `MUD_DB_HOST`, `MUD_DB_PORT`,

@@ -88,6 +88,17 @@ describe('backend environment configuration', () => {
     },
   );
 
+  it('reads site owner accounts as a lowercased list, empty by default', () => {
+    expect(parseBackendEnvironment(validEnvironment()).siteOwnerAccounts).toEqual([]);
+    expect(
+      parseBackendEnvironment({ ...validEnvironment(), SITE_OWNER_ACCOUNTS: ' Belt , other_1 ' })
+        .siteOwnerAccounts,
+    ).toEqual(['belt', 'other_1']);
+    expect(() =>
+      parseBackendEnvironment({ ...validEnvironment(), SITE_OWNER_ACCOUNTS: 'Belt;rm -rf' }),
+    ).toThrow('SITE_OWNER_ACCOUNTS');
+  });
+
   it('accepts an optional complete Discord bot configuration', () => {
     expect(parseBackendEnvironment(validEnvironment()).discordBot).toBeUndefined();
     expect(

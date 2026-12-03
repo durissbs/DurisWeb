@@ -112,7 +112,8 @@ const kindStyles: Record<ServerCommandKind, string> = {
         with which key, and what they ran, including the lines of shell scripts and commands run by
         staff and AI agents. Secrets are replaced with
         <code class="font-mono text-foreground">[secret:…]</code> tags, the same tag each time the
-        same secret is used. Entries are kept for 31 days. Times are in your timezone.
+        same secret is used. Entries are kept for 31 days. Times are in your timezone. Only
+        accounts granted the View Server Commands permission can see this page.
       </p>
       <p class="max-w-prose text-sm text-muted-foreground">
         Not shown: what programs other than shells start (such as the compiler under

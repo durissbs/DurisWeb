@@ -79,8 +79,14 @@ export interface BackendConfiguration {
   };
   publicPopulationDelayHours: 3 | 6;
   backupDirectory: string;
-  /** Day files of the public server command log; unset hides the log. */
+  /** Day files of the server command log; unset hides the log. */
   serverCommandLogDirectory?: string;
+  /**
+   * Accounts treated as Overlords on the website whatever their characters'
+   * levels, lowercased. For owners without a level-62 character; it changes
+   * nothing in the game.
+   */
+  siteOwnerAccounts: string[];
   siteUrl: string;
   jwtSecret: string;
   logLevel: 'error' | 'warn' | 'info' | 'http' | 'verbose' | 'debug' | 'silly';
@@ -322,6 +328,19 @@ function requiredMudWebSocketUrl(source: EnvironmentSource, issues: string[]): s
     // requiredUrl already recorded the invalid URL.
   }
   return value;
+}
+
+/** Parses an optional comma-separated list of account names, lowercased. */
+function parseAccountList(source: EnvironmentSource, name: string, issues: string[]): string[] {
+  const names = (source[name] ?? '')
+    .split(',')
+    .map((account) => account.trim())
+    .filter(Boolean);
+  if (names.some((account) => !/^[A-Za-z0-9_-]{1,32}$/.test(account))) {
+    issues.push(`${name} must be account names separated by commas`);
+    return [];
+  }
+  return names.map((account) => account.toLowerCase());
 }
 
 /** Parses exact HTTP origins for credentialed CORS requests. */
@@ -623,6 +642,7 @@ export function parseBackendEnvironment(source: EnvironmentSource): BackendConfi
     publicPopulationDelayHours: populationDelay === '3' ? 3 : 6,
     backupDirectory: requiredAbsolutePath(source, 'BACKUP_DIR', issues),
     serverCommandLogDirectory: optionalAbsolutePath(source, 'SERVER_COMMAND_LOG_DIR', issues),
+    siteOwnerAccounts: parseAccountList(source, 'SITE_OWNER_ACCOUNTS', issues),
     siteUrl: requiredUrl(source, 'SITE_URL', ['http:', 'https:'], issues).replace(/\/$/, ''),
     jwtSecret: requiredString(source, 'JWT_SECRET', issues, 32),
     logLevel: requiredEnum(

@@ -5,6 +5,7 @@ import {
   Activity,
   Sparkles,
   GitBranch,
+  Terminal,
   HardDrive,
   Power,
   ChevronDown,
@@ -415,7 +416,7 @@ onUnmounted(() => {
     </SidebarGroup>
 
     <!-- Server Control -->
-    <SidebarGroup v-if="hasPermission('view_server_logs') || hasPermission('view_server_health') || hasPermission('view_connection_logs') || hasPermission('view_git_history')">
+    <SidebarGroup v-if="hasPermission('view_server_logs') || hasPermission('view_server_health') || hasPermission('view_connection_logs') || hasPermission('view_git_history') || hasPermission('view_server_commands')">
       <CollapsibleRoot v-model:open="serverControlOpen">
         <CollapsibleTrigger as-child>
           <SidebarGroupLabel class="cursor-pointer hover:bg-sidebar-accent/50 rounded-md flex items-center justify-between pr-2">
@@ -478,6 +479,17 @@ onUnmounted(() => {
                 >
                   <Activity class="h-4 w-4" />
                   <span>Server Health</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              <SidebarMenuItem v-if="hasPermission('view_server_commands')">
+                <SidebarMenuButton
+                  tooltip="Server Commands"
+                  @click="router.push('/admin/server-commands')"
+                  :isActive="router.currentRoute.value.path === '/admin/server-commands'"
+                >
+                  <Terminal class="h-4 w-4" />
+                  <span>Server Commands</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
