@@ -485,8 +485,8 @@ onUnmounted(() => {
               <SidebarMenuItem v-if="hasPermission('view_server_commands')">
                 <SidebarMenuButton
                   tooltip="Server Commands"
-                  @click="router.push('/admin/server-commands')"
-                  :isActive="router.currentRoute.value.path === '/admin/server-commands'"
+                  @click="router.push('/server-commands')"
+                  :isActive="router.currentRoute.value.path === '/server-commands'"
                 >
                   <Terminal class="h-4 w-4" />
                   <span>Server Commands</span>

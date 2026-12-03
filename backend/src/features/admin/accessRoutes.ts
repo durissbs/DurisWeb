@@ -19,6 +19,7 @@ import {
   revokePermission,
 } from '../../services/adminPermissionService.js';
 import { searchAccounts } from '../../services/accountService.js';
+import { cleanupAccountSessions } from '../../services/terminalService.js';
 import { revalidateSockets } from '../../realtime/socketAuth.js';
 import { getGodLevelFromCharacterLevel } from '../../services/permissionService.js';
 import {
@@ -418,6 +419,8 @@ adminAccessRoutes.delete(
       const revokedBy = req.user?.accountName || 'system';
       const ipAddress = req.ip || req.socket.remoteAddress;
       await revokeRole(accountName, parsedRoleId, revokedBy, ipAddress);
+      // A role may carry terminal_access: end the account's open shells now.
+      await cleanupAccountSessions(accountName);
       await revalidateSockets();
 
       return res.json({
@@ -487,6 +490,7 @@ adminAccessRoutes.delete(
       const revokedBy = req.user?.accountName || 'system';
       const ipAddress = req.ip || req.socket.remoteAddress;
       await revokePermission(accountName, parsedPermissionId, revokedBy, ipAddress);
+      await cleanupAccountSessions(accountName);
       await revalidateSockets();
 
       return res.json({

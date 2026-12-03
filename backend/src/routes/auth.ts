@@ -8,6 +8,7 @@ import { pool as db } from '../db/connection.js';
 import logger from '../utils/logger.js';
 import {
   parseAccountFile,
+  getAccount,
   accountExists,
   isBcryptHash,
   updateAccountPassword,
@@ -23,6 +24,7 @@ import {
   optionalAuth,
   generateTerminalToken,
   generateWebSocketToken,
+  accountAllowsToken,
 } from '../middleware/auth.js';
 import {
   hasActiveWebSession,
@@ -204,6 +206,13 @@ router.post('/refresh', async (req: Request, res: Response) => {
 
     // Check that this refresh token belongs to the same active session and account
     if (!(await hasMatchingRefreshSession(payload.accountName, payload.sid, refreshToken))) {
+      return res.status(401).json({ error: 'Refresh token not found or expired' });
+    }
+
+    // The refresh token dates from sign-in: refuse it for a blocked account or one
+    // created after it (a deleted account's name taken again).
+    const account = await getAccount(payload.accountName);
+    if (!account || !accountAllowsToken(account, payload)) {
       return res.status(401).json({ error: 'Refresh token not found or expired' });
     }
 

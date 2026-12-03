@@ -41,9 +41,17 @@ jest.unstable_mockModule('../../config/environment.js', () => ({
   }),
 }));
 
-jest.unstable_mockModule('../../middleware/auth.js', () => ({ verifyTerminalToken: jest.fn() }));
-jest.unstable_mockModule('../accountService.js', () => ({ parseAccountFile: jest.fn() }));
-jest.unstable_mockModule('../permissionService.js', () => ({ getUserPermissions: jest.fn() }));
+const getAccount = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const getUserPermissions = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+jest.unstable_mockModule('../../middleware/auth.js', () => ({
+  verifyTerminalToken: jest.fn(),
+  accountAllowsToken: jest.fn(() => true),
+}));
+jest.unstable_mockModule('../accountService.js', () => ({
+  parseAccountFile: jest.fn(),
+  getAccount,
+}));
+jest.unstable_mockModule('../permissionService.js', () => ({ getUserPermissions }));
 const terminalService = await import('../terminalService.js');
 const { closeTerminal } = await import('../../realtime/terminalHandlers.js');
 const { APPLICATION_MAX_BUFFERED_BYTES } = await import('../../utils/applicationWebSocket.js');
@@ -112,6 +120,43 @@ describe('terminal WebSocket session authorization', () => {
         'web-session-7',
       ),
     ).resolves.toBe(false);
+  });
+
+  it('rechecks terminal access while in use and ends the shell once it is gone', async () => {
+    execute.mockResolvedValueOnce([{ insertId: 21 }]).mockResolvedValue([]);
+    hasActiveWebSession.mockResolvedValue(true);
+    getAccount.mockResolvedValue({ isBlocked: false, characters: [] });
+    getUserPermissions.mockResolvedValue({ role: 'player', adminPermissions: [] });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      const ws = fakeWebSocket();
+      const created = await terminalService.createSession('Cwial', ws as never);
+      const check = () =>
+        terminalService.isTerminalOperationAuthorized(
+          created.sessionId,
+          ws as never,
+          'Cwial',
+          'web-session-21',
+        );
+      // Within 30 seconds of the last check, no permission lookup.
+      now.mockReturnValue(1_020_000);
+      await expect(check()).resolves.toBe(true);
+      expect(getUserPermissions).not.toHaveBeenCalled();
+      // After that, the lost grant ends the shell.
+      now.mockReturnValue(1_031_000);
+      await expect(check()).resolves.toBe(false);
+      expect(terminalService.getAccountSessions('Cwial')).toEqual([]);
+      expect(pty.kill).toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('ends shells of an account named with different letter case', async () => {
+    execute.mockResolvedValueOnce([{ insertId: 22 }]).mockResolvedValue([]);
+    await terminalService.createSession('Cwial', fakeWebSocket() as never);
+    await terminalService.cleanupAccountSessions('cWIAL');
+    expect(terminalService.getAccountSessions('Cwial')).toEqual([]);
   });
 
   it('removes the old socket binding when an account reconnects', async () => {

@@ -27,6 +27,7 @@ import {
   Copy,
   User,
   KeyRound,
+  Terminal,
   LogOut,
   Bell,
   BellOff,
@@ -89,6 +90,7 @@ const {
   getRoleBadgeColor,
   logout,
   clearMudCredentials,
+  hasPermission: hasAdminPermission,
 } = useAuth()
 const { disconnect: disconnectMud } = useMudConnection()
 const {
@@ -610,6 +612,13 @@ const isPlayPage = computed(() => route.path === '/play')
               <DropdownMenuItem @click="router.push('/change-password')">
                 <KeyRound class="mr-2 h-4 w-4" />
                 Change Password
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                v-if="hasAdminPermission('view_server_commands')"
+                @click="router.push('/server-commands')"
+              >
+                <Terminal class="mr-2 h-4 w-4" />
+                Server Commands
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem v-if="isSupported" @click="handleNotificationClick">

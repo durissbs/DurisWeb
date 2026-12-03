@@ -73,12 +73,23 @@ DurisMUD's publisher writes (`/var/lib/duris-audit/public` as installed by its
 `deploy/audit/setup-command-audit.sh`). When unset, `/api/admin/server-commands`
 answers 503 and the page says the log is unavailable.
 
-`SITE_OWNER_ACCOUNTS` is optional: a comma-separated list of account names the
-website treats as Overlords (level 62) whatever their characters' levels, so an
-owner without a level-62 character can use the admin screens and grant
-permissions. It gives every Overlord power on the website, including the admin
-terminal, and changes nothing in the game. Matching ignores letter case;
-anything other than letters, digits, `_` and `-` fails configuration.
+`SITE_OWNER_ACCOUNTS` is optional: comma-separated `AccountName@YYYY-MM-DD`
+entries the website treats as Overlords (level 62) whatever their characters'
+levels, so an owner without a level-62 character can use the admin screens and
+grant permissions. Write the day you add the entry. The account must exist, be
+confirmed and not blocked, and have been created by the end of that UTC day
+(an account imported without a creation time counts as older): game account
+names are freed when an account is deleted, and a name registered again later
+must not inherit Overlord. It gives every Overlord power on the website,
+including the admin terminal, and changes nothing in the game. Names match
+regardless of letter case; any other format fails configuration. Configuration
+is read once at startup, so restart the backend after removing an owner.
+
+Website permission grants are keyed by account name, so for the same reason they
+only count when made after the account was created: a grant to a deleted account is
+never inherited by a new account of the same name. Revoking a grant or role ends
+the account's open admin terminals; open terminals also recheck access at least
+every 30 seconds.
 
 `MUD_DATABASE_MODE=shared` deliberately reuses the web database. With
 `MUD_DATABASE_MODE=separate`, all five `MUD_DB_HOST`, `MUD_DB_PORT`,

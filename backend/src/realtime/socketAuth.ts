@@ -1,6 +1,11 @@
 import { WebSocket } from 'ws';
 import logger from '../utils/logger.js';
-import { verifyToken, verifyWebSocketToken, isAccessToken } from '../middleware/auth.js';
+import {
+  accountAllowsToken,
+  verifyToken,
+  verifyWebSocketToken,
+  isAccessToken,
+} from '../middleware/auth.js';
 import { parseAccountFile } from '../services/accountService.js';
 import { getActiveWebSessionIds, hasActiveWebSession } from '../services/sessionService.js';
 import { getUserPermissions, type UserPermissions } from '../services/permissionService.js';
@@ -36,7 +41,7 @@ export async function verifyWebSocketAuth(
     return null;
   }
   const accountData = await parseAccountFile(payload.accountName);
-  if (!accountData) {
+  if (!accountData || !accountAllowsToken(accountData, payload)) {
     logger.warn(`[verifyWebSocketAuth] no account data for ${payload.accountName}`);
     return null;
   }

@@ -27,6 +27,8 @@ export interface MudAccountData {
   characters: MudAccountCharacter[];
   isBlocked: boolean;
   isConfirmed: boolean;
+  /** Unix seconds when the account was created; 0 when not recorded. */
+  createdAt: number;
   confirmationSent: boolean;
   lastLogin: number;
   lastGoodAlign: number;
@@ -37,8 +39,11 @@ export interface MudAccountData {
 // cache ttl values
 const ACCOUNT_CACHE_TTL = 5 * 60; // 5 minutes
 
-// redis key prefixes
+// redis key prefixes. Only the IP list is cached: the account row (password,
+// blocked, confirmed, created_at) decides sign-in and is read fresh every time,
+// so a block, deletion or password change in the game applies at once.
 const REDIS_KEY_ACCOUNT = 'mud:account:';
+const REDIS_KEY_ACCOUNT_IPS = 'mud:account-ips:';
 
 // db row interfaces
 interface AccountRow extends RowDataPacket {
@@ -50,6 +55,7 @@ interface AccountRow extends RowDataPacket {
   confirmation_sent: number;
   blocked: number;
   last_login: number | string | null;
+  created_at: number | string | null;
   last_good_char: number | string | null;
   last_evil_char: number | string | null;
   flags1: number;
@@ -96,53 +102,45 @@ function toUnixTimestamp(value: number | string | null): number {
  */
 export async function getAccount(accountName: string): Promise<MudAccountData | null> {
   const lowerName = accountName.toLowerCase();
-  const cacheKey = `${REDIS_KEY_ACCOUNT}${lowerName}`;
+  const ipCacheKey = `${REDIS_KEY_ACCOUNT_IPS}${lowerName}`;
 
   try {
-    let accountData = await getCache<Omit<MudAccountData, 'characters'>>(cacheKey);
-    if (!accountData) {
-      // fetch account row
-      const [accountRows] = await pool.query<AccountRow[]>(
-        'SELECT * FROM accounts WHERE LOWER(account_name) = ?',
-        [lowerName],
-      );
+    const [accountRows] = await pool.query<AccountRow[]>(
+      'SELECT * FROM accounts WHERE LOWER(account_name) = ?',
+      [lowerName],
+    );
+    if (accountRows.length === 0) {
+      return null;
+    }
+    const account = accountRows[0];
 
-      if (accountRows.length === 0) {
-        return null;
-      }
-
-      const account = accountRows[0];
-
-      // fetch ips for this account
+    let uniqueIPs = await getCache<string[]>(ipCacheKey);
+    if (!uniqueIPs) {
       const [ipRows] = await pool.query<IpRow[]>(
         'SELECT ip_address FROM account_ips WHERE LOWER(account_name) = ? ORDER BY id ASC',
         [lowerName],
       );
-
-      // collect unique ips
-      const uniqueIPs = ipRows.map((row) => row.ip_address);
-
-      // build account data matching the interface
-      accountData = {
-        serialNumber: 0, // not stored in db, use 0
-        accountName: account.account_name,
-        email: account.email || '',
-        passwordHash: account.password || '',
-        confirmationString: account.confirmation_code || '',
-        uniqueIPs,
-        lastIp: uniqueIPs.length > 0 ? uniqueIPs[uniqueIPs.length - 1] : null,
-        isBlocked: account.blocked === 1,
-        isConfirmed: account.confirmed === 1,
-        confirmationSent: account.confirmation_sent === 1,
-        lastLogin: toUnixTimestamp(account.last_login),
-        lastGoodAlign: toUnixTimestamp(account.last_good_char),
-        lastEvilAlign: toUnixTimestamp(account.last_evil_char),
-        flags: [account.flags1 || 0, account.flags2 || 0, account.flags3 || 0, account.flags4 || 0],
-      };
-
-      // cache the result
-      await setCache(cacheKey, accountData, ACCOUNT_CACHE_TTL);
+      uniqueIPs = ipRows.map((row) => row.ip_address);
+      await setCache(ipCacheKey, uniqueIPs, ACCOUNT_CACHE_TTL);
     }
+
+    const accountData: Omit<MudAccountData, 'characters'> = {
+      serialNumber: 0, // not stored in db, use 0
+      accountName: account.account_name,
+      email: account.email || '',
+      passwordHash: account.password || '',
+      confirmationString: account.confirmation_code || '',
+      uniqueIPs,
+      lastIp: uniqueIPs.length > 0 ? uniqueIPs[uniqueIPs.length - 1] : null,
+      isBlocked: account.blocked === 1,
+      isConfirmed: account.confirmed === 1,
+      createdAt: toUnixTimestamp(account.created_at),
+      confirmationSent: account.confirmation_sent === 1,
+      lastLogin: toUnixTimestamp(account.last_login),
+      lastGoodAlign: toUnixTimestamp(account.last_good_char),
+      lastEvilAlign: toUnixTimestamp(account.last_evil_char),
+      flags: [account.flags1 || 0, account.flags2 || 0, account.flags3 || 0, account.flags4 || 0],
+    };
 
     // fetch characters for this account
     const [charRows] = await pool.query<CharacterRow[]>(
@@ -194,8 +192,10 @@ export async function accountExists(accountName: string): Promise<boolean> {
 export async function clearAccountCache(accountName?: string): Promise<void> {
   if (accountName) {
     await deleteCache(`${REDIS_KEY_ACCOUNT}${accountName.toLowerCase()}`);
+    await deleteCache(`${REDIS_KEY_ACCOUNT_IPS}${accountName.toLowerCase()}`);
   } else {
     await deleteCache(`${REDIS_KEY_ACCOUNT}*`);
+    await deleteCache(`${REDIS_KEY_ACCOUNT_IPS}*`);
   }
 }
 

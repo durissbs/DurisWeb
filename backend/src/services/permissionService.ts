@@ -1,7 +1,7 @@
 import { safeFailureCode } from '../utils/safeFailureCode.js';
 import { RowDataPacket } from 'mysql2';
 import { pool as db, mudPool } from '../db/connection.js';
-import type { MudAccountCharacter } from './accountService.js';
+import { getAccount, type MudAccountCharacter } from './accountService.js';
 import { getForumSettings } from './forumSettingsService.js';
 import { getUserPermissions as getAdminPermissions } from './adminPermissionService.js';
 import { getBackendConfiguration } from '../config/environment.js';
@@ -124,9 +124,20 @@ export async function getCharacterInfo(characterNames: string[]): Promise<Charac
   }
 }
 
-/** Whether the account is listed in SITE_OWNER_ACCOUNTS. */
-export function isSiteOwner(accountName: string): boolean {
-  return getBackendConfiguration().siteOwnerAccounts.includes(accountName.toLowerCase());
+/**
+ * Whether the account is a site owner (SITE_OWNER_ACCOUNTS): listed, confirmed,
+ * and created no later than the day it was listed. A missing creation time means
+ * an account imported before the game recorded one, which a new account never is.
+ */
+export async function isSiteOwner(accountName: string): Promise<boolean> {
+  const owner = getBackendConfiguration().siteOwnerAccounts.find(
+    (entry) => entry.name === accountName.toLowerCase(),
+  );
+  if (!owner) return false;
+  const account = await getAccount(accountName);
+  return (
+    !!account && account.isConfirmed && !account.isBlocked && account.createdAt <= owner.createdBy
+  );
 }
 
 /**
@@ -148,7 +159,7 @@ export async function calculatePermissions(
   // Find highest level character. A site owner (SITE_OWNER_ACCOUNTS) counts as
   // an Overlord on the website whatever their characters' levels.
   const characterLevel = characters.length > 0 ? Math.max(...characters.map((c) => c.level)) : 0;
-  const maxLevel = isSiteOwner(accountName) ? Math.max(characterLevel, 62) : characterLevel;
+  const maxLevel = (await isSiteOwner(accountName)) ? Math.max(characterLevel, 62) : characterLevel;
 
   // Extract unique guilds (filter out empty strings)
   const guilds = [...new Set(characters.map((c) => c.guild).filter(Boolean))];

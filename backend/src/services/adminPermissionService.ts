@@ -1,7 +1,8 @@
 import { pool as db } from '../db/connection.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { RowDataPacket } from 'mysql2';
-import { getCache, setCache, deleteCache } from '../db/redis.js';
+import { getCache, setCache, deleteCache, deleteCacheOrThrow } from '../db/redis.js';
+import { getAccount } from './accountService.js';
 
 // Cache TTL for admin permissions (in seconds for Redis)
 const ADMIN_PERM_CACHE_TTL = 5 * 60; // 5 minutes
@@ -49,14 +50,20 @@ interface AccountPermissions {
  * Returns a Set of permission_key strings
  */
 export async function getUserPermissions(accountName: string): Promise<Set<string>> {
-  const cacheKey = `${REDIS_KEY_PREFIX}${accountName}`;
+  // Grants are keyed by account name, and a deleted account's name can be taken
+  // again: only grants made after the current account was created count. The
+  // cache key carries the creation time for the same reason, and the lowercased
+  // name so invalidation finds it however the name was typed.
+  const account = await getAccount(accountName);
+  if (!account) return new Set();
+  const cacheKey = `${REDIS_KEY_PREFIX}${accountName.toLowerCase()}:${account.createdAt}`;
 
-  // Check Redis cache first
   const cached = await getCache<string[]>(cacheKey);
   if (cached) {
     return new Set(cached);
   }
 
+  const createdAt = account.createdAt > 0 ? new Date(account.createdAt * 1000) : new Date(0);
   const permissions = new Set<string>();
 
   // Get permissions from assigned roles
@@ -65,8 +72,8 @@ export async function getUserPermissions(accountName: string): Promise<Set<strin
      FROM admin_account_roles aar
      JOIN admin_role_permissions arp ON aar.role_id = arp.role_id
      JOIN admin_permissions p ON arp.permission_id = p.id
-     WHERE aar.account_name = ?`,
-    [accountName],
+     WHERE aar.account_name = ? AND COALESCE(aar.granted_at, FROM_UNIXTIME(0)) >= ?`,
+    [accountName, createdAt],
   );
 
   rolePermissions[0].forEach((row: any) => {
@@ -78,8 +85,8 @@ export async function getUserPermissions(accountName: string): Promise<Set<strin
     `SELECT DISTINCT p.permission_key
      FROM admin_account_permissions aap
      JOIN admin_permissions p ON aap.permission_id = p.id
-     WHERE aap.account_name = ?`,
-    [accountName],
+     WHERE aap.account_name = ? AND COALESCE(aap.granted_at, FROM_UNIXTIME(0)) >= ?`,
+    [accountName, createdAt],
   );
 
   individualPermissions[0].forEach((row: any) => {
@@ -104,7 +111,9 @@ export async function hasPermission(accountName: string, permissionKey: string):
  * Invalidate permission cache for an account
  */
 export async function invalidatePermissionCache(accountName: string): Promise<void> {
-  await deleteCache(`${REDIS_KEY_PREFIX}${accountName}`);
+  // Throws when Redis cannot delete, so a revoke never reports success while the
+  // old permissions stay cached.
+  await deleteCacheOrThrow(`${REDIS_KEY_PREFIX}${accountName.toLowerCase()}:*`);
 }
 
 /**

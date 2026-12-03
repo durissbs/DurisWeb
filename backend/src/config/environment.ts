@@ -83,10 +83,12 @@ export interface BackendConfiguration {
   serverCommandLogDirectory?: string;
   /**
    * Accounts treated as Overlords on the website whatever their characters'
-   * levels, lowercased. For owners without a level-62 character; it changes
-   * nothing in the game.
+   * levels, for owners without a level-62 character; it changes nothing in the
+   * game. Each is bound to the account that existed when it was configured: an
+   * account of that name created after `createdBy` (a deleted name taken again)
+   * is not an owner.
    */
-  siteOwnerAccounts: string[];
+  siteOwnerAccounts: SiteOwnerAccount[];
   siteUrl: string;
   jwtSecret: string;
   logLevel: 'error' | 'warn' | 'info' | 'http' | 'verbose' | 'debug' | 'silly';
@@ -330,17 +332,34 @@ function requiredMudWebSocketUrl(source: EnvironmentSource, issues: string[]): s
   return value;
 }
 
-/** Parses an optional comma-separated list of account names, lowercased. */
-function parseAccountList(source: EnvironmentSource, name: string, issues: string[]): string[] {
-  const names = (source[name] ?? '')
+export interface SiteOwnerAccount {
+  /** Lowercased account name. */
+  name: string;
+  /** Unix seconds: the account must have been created by then (end of the given UTC day). */
+  createdBy: number;
+}
+
+/** Parses `Name@YYYY-MM-DD, ...`: each account and the day it was configured. */
+function parseSiteOwners(
+  source: EnvironmentSource,
+  name: string,
+  issues: string[],
+): SiteOwnerAccount[] {
+  const entries = (source[name] ?? '')
     .split(',')
-    .map((account) => account.trim())
+    .map((entry) => entry.trim())
     .filter(Boolean);
-  if (names.some((account) => !/^[A-Za-z0-9_-]{1,32}$/.test(account))) {
-    issues.push(`${name} must be account names separated by commas`);
-    return [];
+  const owners: SiteOwnerAccount[] = [];
+  for (const entry of entries) {
+    const match = /^([A-Za-z0-9_-]{1,32})@(\d{4}-\d{2}-\d{2})$/.exec(entry);
+    const day = match ? Date.parse(`${match[2]}T00:00:00Z`) : Number.NaN;
+    if (!match || Number.isNaN(day) || new Date(day).toISOString().slice(0, 10) !== match[2]) {
+      issues.push(`${name} entries must be AccountName@YYYY-MM-DD separated by commas`);
+      return [];
+    }
+    owners.push({ name: match[1].toLowerCase(), createdBy: day / 1000 + 86_399 });
   }
-  return names.map((account) => account.toLowerCase());
+  return owners;
 }
 
 /** Parses exact HTTP origins for credentialed CORS requests. */
@@ -642,7 +661,7 @@ export function parseBackendEnvironment(source: EnvironmentSource): BackendConfi
     publicPopulationDelayHours: populationDelay === '3' ? 3 : 6,
     backupDirectory: requiredAbsolutePath(source, 'BACKUP_DIR', issues),
     serverCommandLogDirectory: optionalAbsolutePath(source, 'SERVER_COMMAND_LOG_DIR', issues),
-    siteOwnerAccounts: parseAccountList(source, 'SITE_OWNER_ACCOUNTS', issues),
+    siteOwnerAccounts: parseSiteOwners(source, 'SITE_OWNER_ACCOUNTS', issues),
     siteUrl: requiredUrl(source, 'SITE_URL', ['http:', 'https:'], issues).replace(/\/$/, ''),
     jwtSecret: requiredString(source, 'JWT_SECRET', issues, 32),
     logLevel: requiredEnum(

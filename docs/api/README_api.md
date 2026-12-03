@@ -690,11 +690,12 @@ misses share one read. The page is `/named-sets`.
 
 ### Server command log
 
-The `/admin/server-commands` page shows every command run on the production
+The `/server-commands` page shows every command run on the production
 server's shell, with secrets replaced, to signed-in accounts granted the
-`view_server_commands` permission (Overlords always). Both routes require
-sign-in (401 otherwise) and the permission (403 otherwise); `/server-commands`
-redirects to the page. DurisMUD
+`view_server_commands` permission (Overlords always), whatever their level: it
+is not under `/admin`, which requires immortal level. Both API routes require
+sign-in (401 otherwise) and the permission (403 otherwise);
+`/admin/server-commands` redirects to the page. DurisMUD
 records and writes it (`scripts/command_audit.py`, described in DurisMUD
 `docs/operations/SERVER_COMMAND_AUDIT.md`); the website only reads the day
 files in `SERVER_COMMAND_LOG_DIR` and has no database table or write path.

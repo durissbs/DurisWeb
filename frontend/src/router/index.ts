@@ -385,12 +385,6 @@ const router = createRouter({
           meta: { requiresAuth: true, requiredPermission: 'view_server_health' },
         },
         {
-          path: 'server-commands',
-          name: 'admin-server-commands',
-          component: () => import('../views/ServerCommandsView.vue'),
-          meta: { requiresAuth: true, requiredPermission: 'view_server_commands' },
-        },
-        {
           path: 'git-history',
           name: 'admin-git-history',
           component: () => import('../views/admin/GitHistoryView.vue'),
@@ -538,8 +532,15 @@ const router = createRouter({
       meta: { public: true },
     },
 
-    // The server command log moved into the admin area (view_server_commands).
-    { path: '/server-commands', redirect: '/admin/server-commands' },
+    // Server command log: any signed-in account granted view_server_commands, not
+    // only immortals, so it stays outside /admin (which requires level 57+).
+    {
+      path: '/server-commands',
+      name: 'server-commands',
+      component: () => import('../views/ServerCommandsView.vue'),
+      meta: { requiresAuth: true, requiredPermission: 'view_server_commands' },
+    },
+    { path: '/admin/server-commands', redirect: '/server-commands' },
 
     // 403 Forbidden Page
     {

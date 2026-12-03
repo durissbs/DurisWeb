@@ -94,6 +94,12 @@ export async function setCache(key: string, value: unknown, ttlSeconds: number):
   }
 }
 
+/** Like deleteCache, but fails when Redis cannot delete: for caches that grant access. */
+export async function deleteCacheOrThrow(pattern: string): Promise<void> {
+  const keys = await redis.keys(pattern);
+  if (keys.length > 0) await redis.del(...keys);
+}
+
 export async function deleteCache(pattern: string): Promise<void> {
   try {
     const keys = await redis.keys(pattern);

@@ -47,15 +47,42 @@ beforeEach(() => {
 });
 
 describe('current account character reads', () => {
-  it('replaces a legacy cached roster with current SQL links while keeping account metadata cached', async () => {
-    cache.set('mud:account:keeper', { accountName: 'Keeper', characters: [{ name: 'Retired' }] });
-    query.mockResolvedValue([
-      [{ char_name: 'Fresh', login_count: 0, last_login: null, blocked: 0, racewar: 1 }],
-    ]);
+  it('reads the account row and roster fresh, ignoring legacy cached metadata, and caches only IPs', async () => {
+    cache.set('mud:account:keeper', {
+      accountName: 'Keeper',
+      passwordHash: 'stale-hash',
+      isBlocked: false,
+      characters: [{ name: 'Retired' }],
+    });
+    cache.set('mud:account-ips:keeper', ['192.0.2.7']);
+    query
+      .mockResolvedValueOnce([
+        [
+          {
+            account_name: 'Keeper',
+            password: 'fresh-hash',
+            blocked: 1,
+            confirmed: 1,
+            created_at: '2026-12-03T00:00:00Z',
+          },
+        ],
+      ])
+      .mockResolvedValueOnce([
+        [{ char_name: 'Fresh', login_count: 0, last_login: null, blocked: 0, racewar: 1 }],
+      ]);
     const account = await getAccount('KEEPER');
+    expect(account).toMatchObject({
+      passwordHash: 'fresh-hash',
+      isBlocked: true,
+      createdAt: Date.parse('2026-12-03T00:00:00Z') / 1000,
+      uniqueIPs: ['192.0.2.7'],
+    });
     expect(account?.characters.map((character) => character.name)).toEqual(['Fresh']);
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining('deleted_at IS NULL'), ['keeper']);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining('FROM accounts'), ['keeper']);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining('deleted_at IS NULL'), [
+      'keeper',
+    ]);
     expect(setCache).not.toHaveBeenCalled();
   });
 
