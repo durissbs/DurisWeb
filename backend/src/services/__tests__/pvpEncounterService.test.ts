@@ -1,15 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-const query = vi.hoisted(() => vi.fn());
-const getPvpDelayMinutes = vi.hoisted(() => vi.fn());
-vi.mock('../../db/connection.js', () => ({ pool: { query } }));
-vi.mock('../pvpVisibility.js', () => ({ getPvpDelayMinutes }));
+const query = jest.fn<(sql: string, params?: unknown[]) => Promise<unknown>>();
+const getPvpDelayMinutes = jest.fn<() => Promise<number>>();
+jest.unstable_mockModule('../../db/connection.js', () => ({ pool: { query } }));
+jest.unstable_mockModule('../pvpVisibility.js', () => ({ getPvpDelayMinutes }));
 
-import { listPvpEncounters } from '../pvpEncounterService.js';
+const { listPvpEncounters, parseEncounterCursor } = await import('../pvpEncounterService.js');
 
-describe('non-fatal PvP publication', () => {
+describe('PvP encounter publication', () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    query.mockReset();
+    getPvpDelayMinutes.mockReset();
     query.mockResolvedValue([[]]);
   });
 
@@ -19,33 +20,48 @@ describe('non-fatal PvP publication', () => {
     [30, 30],
     [60, 60],
     [NaN, 30],
-  ])('enforces minimum release delay for setting %s', async (setting, expected) => {
+  ])('enforces both closure and commit delay for setting %s', async (setting, expected) => {
     getPvpDelayMinutes.mockResolvedValue(setting);
-    await listPvpEncounters(1, 20);
+    await listPvpEncounters(20, 'all');
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining('closed_at <= DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? MINUTE)'),
-      [expected, 21, 0],
+      [expected, expected, 21],
+    );
+    expect(query.mock.calls[0]?.[0]).toContain(
+      'committed_at <= DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? MINUTE)',
+    );
+    expect(query.mock.calls[0]?.[0]).toContain("s.reset_status='active'");
+  });
+
+  it('rejects malformed cursors before issuing SQL', () => {
+    expect(() => parseEncounterCursor('invalid')).toThrow();
+    expect(() => parseEncounterCursor(['bad'])).toThrow();
+  });
+
+  it('uses a bounded keyset rather than offset', async () => {
+    getPvpDelayMinutes.mockResolvedValue(30);
+    const id = 'a'.repeat(32);
+    const date = '2026-12-01 00:00:00.000000';
+    await listPvpEncounters(20, 'nonfatal', parseEncounterCursor(`${date}|${id}`));
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('e.id < UNHEX(?)'),
+      [30, 30, 0, date, date, id, 21],
     );
   });
 
-  it('publishes only allowed snapshot fields', async () => {
+  it('withholds malformed faction snapshots', async () => {
     getPvpDelayMinutes.mockResolvedValue(30);
-    query.mockResolvedValue([
-      [{
-        id: 'a',
-        closed_at: '2026-12-01T00:00:00.000000Z',
-        duration_seconds: 45,
-        room_name: 'Example',
-        participants: JSON.stringify([
-          { name: 'A', side: 1, level: 40, log: 'private' },
-          { name: 'B', side: 2, level: 41, account: 'private' },
-        ]),
-      }],
-    ]);
-    const result = await listPvpEncounters(1, 20);
-    expect(result.data[0]?.participants).toEqual([
-      { name: 'A', side: 1, level: 40 },
-      { name: 'B', side: 2, level: 41 },
-    ]);
+    query.mockResolvedValue([[{
+      id: 'a',
+      closed_at: '2026-12-01 00:00:00.000000',
+      duration_seconds: 45,
+      room_name: 'Example',
+      fatal: 0,
+      participants: JSON.stringify([
+        { name: 'A', side: 1, level: 40 },
+        { name: 'B', side: 1, level: 41 },
+      ]),
+    }]]);
+    await expect(listPvpEncounters(20, 'all')).rejects.toThrow('Invalid encounter factions');
   });
 });

@@ -17,18 +17,23 @@ export interface PvpEncounter {
   closedAt: string
   durationSeconds: number
   room: string
+  fatal: boolean
   participants: Array<{ name: string; side: number; level: number }>
 }
 
 // API Service Functions
 export const pvpApi = {
   async getEncounters(
-    page = 1,
-    limit = 20,
-  ): Promise<{ data: PvpEncounter[]; hasMore: boolean }> {
-    const { data } = await api.get<{ data: PvpEncounter[]; hasMore: boolean }>(
-      `/api/pvp/encounters?page=${page}&limit=${limit}`,
-    )
+    kind: 'all' | 'fatal' | 'nonfatal',
+    cursor?: string,
+  ): Promise<{ available: boolean; data: PvpEncounter[]; nextCursor: string | null }> {
+    const params = new URLSearchParams({ kind, limit: '20' })
+    if (cursor) params.set('cursor', cursor)
+    const { data } = await api.get<{
+      available: boolean
+      data: PvpEncounter[]
+      nextCursor: string | null
+    }>(`/api/pvp/encounters?${params}`)
     return data
   },
 

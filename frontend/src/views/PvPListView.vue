@@ -25,7 +25,7 @@ useHead({
   title: 'DurisMUD | PvP Logs',
 })
 
-const showEncounters = ref(false)
+const logType = ref<'kills' | 'all' | 'nonfatal' | 'fatal'>('kills')
 const router = useRouter()
 const route = useRoute()
 const queryClient = useQueryClient()
@@ -679,21 +679,29 @@ const activeFilterCount = computed(() => {
       <button
         type="button"
         class="rounded border border-border px-4 py-2"
-        :aria-pressed="!showEncounters"
-        @click="showEncounters = false"
+        :aria-pressed="logType === 'kills'"
+        @click="logType = 'kills'"
       >
-        Kills
+        Kill records
       </button>
       <button
         type="button"
         class="rounded border border-border px-4 py-2"
-        :aria-pressed="showEncounters"
-        @click="showEncounters = true"
+        :aria-pressed="logType === 'all'"
+        @click="logType = 'all'"
+      >
+        All recorded encounters
+      </button>
+      <button
+        type="button"
+        class="rounded border border-border px-4 py-2"
+        :aria-pressed="logType === 'nonfatal'"
+        @click="logType = 'nonfatal'"
       >
         Non-fatal encounters
       </button>
     </div>
-    <PvpEncounterList v-if="showEncounters" />
+    <PvpEncounterList v-if="logType !== 'kills'" :kind="logType" />
     <template v-else>
     <!-- Filters -->
     <div class="rounded-lg border border-border bg-background">
