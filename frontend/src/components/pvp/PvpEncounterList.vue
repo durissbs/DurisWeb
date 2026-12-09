@@ -6,7 +6,12 @@ import { pvpApi } from '@/features/pvp/api'
 const props = defineProps<{ kind: 'all' | 'nonfatal' | 'fatal' }>()
 const cursors = ref<Array<string | undefined>>([undefined])
 const cursor = computed(() => cursors.value.at(-1))
-watch(() => props.kind, () => { cursors.value = [undefined] })
+watch(
+  () => props.kind,
+  () => {
+    cursors.value = [undefined]
+  },
+)
 const { data, isLoading, isError, refetch } = useQuery({
   queryKey: ['pvp-encounters', computed(() => props.kind), cursor],
   queryFn: () => pvpApi.getEncounters(props.kind, cursor.value),

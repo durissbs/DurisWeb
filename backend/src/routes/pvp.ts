@@ -137,11 +137,17 @@ router.get(
       throw new AppError('Invalid encounter kind', 400);
     }
     const rawLimit = req.query.limit ?? '20';
-    if (typeof rawLimit !== 'string' || !/^\d+$/.test(rawLimit) ||
-        Number(rawLimit) < 1 || Number(rawLimit) > 50) {
+    if (
+      typeof rawLimit !== 'string' ||
+      !/^\d+$/.test(rawLimit) ||
+      Number(rawLimit) < 1 ||
+      Number(rawLimit) > 50
+    ) {
       throw new AppError('Invalid encounter limit', 400);
     }
-    res.json(await listPvpEncounters(Number(rawLimit), kind, parseEncounterCursor(req.query.cursor)));
+    res.json(
+      await listPvpEncounters(Number(rawLimit), kind, parseEncounterCursor(req.query.cursor)),
+    );
   }),
 );
 
