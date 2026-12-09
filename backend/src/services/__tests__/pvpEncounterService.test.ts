@@ -85,7 +85,11 @@ databaseTests('encounter publication on disposable MariaDB', () => {
   let created = false;
 
   beforeAll(async () => {
-    if (!Number.isInteger(fixturePort) || fixturePort < 1024 || [3306, 3307].includes(fixturePort)) {
+    if (
+      !Number.isInteger(fixturePort) ||
+      fixturePort < 1024 ||
+      [3306, 3307].includes(fixturePort)
+    ) {
       throw new Error('TEST_PVP_DB_PORT must identify a disposable instance');
     }
     connection = await mysql.createConnection({
