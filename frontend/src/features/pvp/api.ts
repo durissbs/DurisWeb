@@ -12,8 +12,26 @@ import type {
   PvPFavoritesResponse,
 } from '@/types'
 
+export interface PvpEncounter {
+  id: string
+  closedAt: string
+  durationSeconds: number
+  room: string
+  participants: Array<{ name: string; side: number; level: number }>
+}
+
 // API Service Functions
 export const pvpApi = {
+  async getEncounters(
+    page = 1,
+    limit = 20,
+  ): Promise<{ data: PvpEncounter[]; hasMore: boolean }> {
+    const { data } = await api.get<{ data: PvpEncounter[]; hasMore: boolean }>(
+      `/api/pvp/encounters?page=${page}&limit=${limit}`,
+    )
+    return data
+  },
+
   /**
    * Get paginated list of PvP events
    */

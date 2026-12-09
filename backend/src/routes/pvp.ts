@@ -34,6 +34,7 @@ import {
 } from '../services/pvpService.js';
 import { EventFilters, SearchFilters, PaginatedResponse } from '../types/index.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
+import { listPvpEncounters } from '../services/pvpEncounterService.js';
 
 const router: IRouter = Router();
 
@@ -123,6 +124,18 @@ function parseEventFilters(req: Request, advanced = false): SearchFilters {
   }
   return filters;
 }
+
+/**
+ * GET /api/pvp/encounters
+ * Closed non-fatal encounters; always delayed at least 30 minutes.
+ */
+router.get(
+  '/encounters',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { page, limit } = parseEventFilters(req);
+    res.json(await listPvpEncounters(page ?? 1, limit ?? 50));
+  }),
+);
 
 /**
  * GET /api/pvp/events

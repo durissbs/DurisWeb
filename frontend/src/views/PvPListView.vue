@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { useQuery } from '@tanstack/vue-query'
 import { useHead } from '@unhead/vue'
 import { pvpApi } from '@/features/pvp/api'
+import PvpEncounterList from '@/components/pvp/PvpEncounterList.vue'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { format } from 'date-fns'
 import { parseAnsiForVue } from '@/utils/ansiParser'
@@ -24,6 +25,7 @@ useHead({
   title: 'DurisMUD | PvP Logs',
 })
 
+const showEncounters = ref(false)
 const router = useRouter()
 const route = useRoute()
 const queryClient = useQueryClient()
@@ -673,6 +675,26 @@ const activeFilterCount = computed(() => {
       </p>
     </div>
 
+    <div class="flex flex-wrap gap-2" aria-label="PvP log type">
+      <button
+        type="button"
+        class="rounded border border-border px-4 py-2"
+        :aria-pressed="!showEncounters"
+        @click="showEncounters = false"
+      >
+        Kills
+      </button>
+      <button
+        type="button"
+        class="rounded border border-border px-4 py-2"
+        :aria-pressed="showEncounters"
+        @click="showEncounters = true"
+      >
+        Non-fatal encounters
+      </button>
+    </div>
+    <PvpEncounterList v-if="showEncounters" />
+    <template v-else>
     <!-- Filters -->
     <div class="rounded-lg border border-border bg-background">
       <!-- Mobile: Quick filters bar + collapsible -->
@@ -1274,6 +1296,7 @@ const activeFilterCount = computed(() => {
         }}
       </p>
     </div>
+    </template>
   </div>
 </template>
 
