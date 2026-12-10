@@ -12,8 +12,31 @@ import type {
   PvPFavoritesResponse,
 } from '@/types'
 
+export interface PvpEncounter {
+  id: string
+  closedAt: string
+  durationSeconds: number
+  room: string
+  fatal: boolean
+  participants: Array<{ name: string; side: number; level: number }>
+}
+
 // API Service Functions
 export const pvpApi = {
+  async getEncounters(
+    kind: 'all' | 'fatal' | 'nonfatal',
+    cursor?: string,
+  ): Promise<{ available: boolean; data: PvpEncounter[]; nextCursor: string | null }> {
+    const params = new URLSearchParams({ kind, limit: '20' })
+    if (cursor) params.set('cursor', cursor)
+    const { data } = await api.get<{
+      available: boolean
+      data: PvpEncounter[]
+      nextCursor: string | null
+    }>(`/api/pvp/encounters?${params}`)
+    return data
+  },
+
   /**
    * Get paginated list of PvP events
    */

@@ -34,6 +34,7 @@ import {
 } from '../services/pvpService.js';
 import { EventFilters, SearchFilters, PaginatedResponse } from '../types/index.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
+import { listPvpEncounters, parseEncounterCursor } from '../services/pvpEncounterService.js';
 
 const router: IRouter = Router();
 
@@ -123,6 +124,32 @@ function parseEventFilters(req: Request, advanced = false): SearchFilters {
   }
   return filters;
 }
+
+/**
+ * GET /api/pvp/encounters
+ * Closed encounters; always delayed at least 60 minutes.
+ */
+router.get(
+  '/encounters',
+  asyncHandler(async (req: Request, res: Response) => {
+    const kind = req.query.kind ?? 'all';
+    if (kind !== 'all' && kind !== 'fatal' && kind !== 'nonfatal') {
+      throw new AppError('Invalid encounter kind', 400);
+    }
+    const rawLimit = req.query.limit ?? '20';
+    if (
+      typeof rawLimit !== 'string' ||
+      !/^\d+$/.test(rawLimit) ||
+      Number(rawLimit) < 1 ||
+      Number(rawLimit) > 50
+    ) {
+      throw new AppError('Invalid encounter limit', 400);
+    }
+    res.json(
+      await listPvpEncounters(Number(rawLimit), kind, parseEncounterCursor(req.query.cursor)),
+    );
+  }),
+);
 
 /**
  * GET /api/pvp/events
