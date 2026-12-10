@@ -17,11 +17,13 @@ describe('PvP encounter publication', () => {
   });
 
   it.each([
-    [0, 30],
-    [15, 30],
-    [30, 30],
+    [0, 60],
+    [15, 60],
+    [30, 60],
+    [59, 60],
     [60, 60],
-    [NaN, 30],
+    [90, 90],
+    [NaN, 60],
   ])('enforces both closure and commit delay for setting %s', async (setting, expected) => {
     getPvpDelayMinutes.mockResolvedValue(setting);
     await listPvpEncounters(20, 'all');
@@ -41,13 +43,13 @@ describe('PvP encounter publication', () => {
   });
 
   it('uses a bounded keyset rather than offset', async () => {
-    getPvpDelayMinutes.mockResolvedValue(30);
+    getPvpDelayMinutes.mockResolvedValue(60);
     const id = 'a'.repeat(32);
     const date = '2026-12-01 00:00:00.000000';
     await listPvpEncounters(20, 'nonfatal', parseEncounterCursor(`${date}|${id}`));
     expect(query).toHaveBeenCalledWith(expect.stringContaining('e.id < UNHEX(?)'), [
-      30,
-      30,
+      60,
+      60,
       0,
       date,
       date,
@@ -57,7 +59,7 @@ describe('PvP encounter publication', () => {
   });
 
   it('withholds malformed faction snapshots', async () => {
-    getPvpDelayMinutes.mockResolvedValue(30);
+    getPvpDelayMinutes.mockResolvedValue(60);
     query.mockResolvedValue([
       [
         {
@@ -144,9 +146,9 @@ databaseTests('encounter publication on disposable MariaDB', () => {
       );
     };
     const released = 'a'.repeat(32);
-    await add(released, 2, 1800, 1800);
-    await add('b'.repeat(32), 2, 1799, 1800);
-    await add('c'.repeat(32), 2, 1800, 1799);
+    await add(released, 2, 3600, 3600);
+    await add('b'.repeat(32), 2, 3599, 3600);
+    await add('c'.repeat(32), 2, 3600, 3599);
     await add('d'.repeat(32), 1, 3600, 3600);
     const response = await listPvpEncounters(20, 'all');
     expect(response.data.map((entry) => entry.id)).toEqual([released]);

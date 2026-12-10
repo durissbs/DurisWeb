@@ -4,7 +4,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { getPvpDelayMinutes } from './pvpVisibility.js';
 import { isErrorWithCode } from '../utils/logger.js';
 
-export const MIN_ENCOUNTER_DELAY_MINUTES = 30;
+export const MIN_ENCOUNTER_DELAY_MINUTES = 60;
 export type EncounterKind = 'all' | 'fatal' | 'nonfatal';
 
 interface EncounterRow extends RowDataPacket {

@@ -127,7 +127,7 @@ function parseEventFilters(req: Request, advanced = false): SearchFilters {
 
 /**
  * GET /api/pvp/encounters
- * Closed encounters; always delayed at least 30 minutes.
+ * Closed encounters; always delayed at least 60 minutes.
  */
 router.get(
   '/encounters',

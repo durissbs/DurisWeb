@@ -40,7 +40,7 @@ function refresh() {
 <template>
   <section class="space-y-4" aria-label="PvP encounters">
     <p class="text-sm text-muted-foreground">
-      Completed encounters are published at least 30 minutes after closure.
+      Completed encounters are published at least one hour after closure and recording.
     </p>
     <button type="button" class="rounded border border-border px-3 py-2" @click="refresh">
       Refresh
